@@ -1,4 +1,4 @@
-import { ApiUnreachableError, type ApiProfileRepository } from './ApiProfileRepository'
+import { ApiUnreachableError } from './ApiProfileRepository'
 import type { ProfileRepository, StorageMode, StoredProfile } from './ProfileRepository'
 
 /**
@@ -7,10 +7,10 @@ import type { ProfileRepository, StorageMode, StoredProfile } from './ProfileRep
  */
 export class FallbackProfileRepository implements ProfileRepository {
   mode: StorageMode = 'local'
-  private readonly primary: ApiProfileRepository
+  private readonly primary: ProfileRepository
   private readonly local: ProfileRepository
 
-  constructor(primary: ApiProfileRepository, local: ProfileRepository) {
+  constructor(primary: ProfileRepository, local: ProfileRepository) {
     this.primary = primary
     this.local = local
   }

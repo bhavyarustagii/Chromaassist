@@ -5,6 +5,8 @@ import helmet from 'helmet'
 import type { Config } from './config.js'
 import type { Db } from './db.js'
 import { HttpError, errorBody } from './errors.js'
+import { AccountStore } from './accountStore.js'
+import { createAccountRouter } from './routes/account.js'
 import { createProfilesRouter } from './routes/profiles.js'
 import { ProfileStore } from './store.js'
 
@@ -49,7 +51,7 @@ export function createApp({ db, config, logger = console }: AppDeps): Express {
       // Requests without an Origin header (curl, server to server) are allowed; browsers must be on the list.
       origin: (origin, callback) => callback(null, !origin || config.corsOrigins.includes(origin)),
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'x-edit-token'],
+      allowedHeaders: ['Content-Type', 'x-edit-token', 'Authorization'],
       maxAge: 600,
     }),
   )
@@ -70,6 +72,7 @@ export function createApp({ db, config, logger = console }: AppDeps): Express {
     res.json({ status: 'ok' })
   })
   app.use('/api/profiles', createProfilesRouter(new ProfileStore(db)))
+  app.use('/api', createAccountRouter(new AccountStore(db), config))
 
   app.use((_req, res) => {
     res.status(404).json(errorBody('not_found', 'Route not found.'))

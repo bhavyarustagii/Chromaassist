@@ -1,11 +1,14 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import App from './App'
+import { AuthProvider } from './auth/AuthContext'
 
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <App />
+      <AuthProvider client={null}>
+        <App />
+      </AuthProvider>
     </MemoryRouter>,
   )
 }
@@ -36,6 +39,17 @@ describe('routes', () => {
     expect(screen.getByText('Profile')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Colour naming' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Speak colour names' })).toBeInTheDocument()
+  })
+
+  it('/records and /account render, and say accounts need the server when none is configured', () => {
+    renderAt('/records')
+    expect(screen.getByRole('heading', { level: 1, name: 'Recorded data' })).toBeInTheDocument()
+  })
+
+  it('/account explains that accounts need the server', () => {
+    renderAt('/account')
+    expect(screen.getByRole('heading', { level: 1, name: 'Account' })).toBeInTheDocument()
+    expect(screen.getByText(/Accounts need the ChromaAssist server/)).toBeInTheDocument()
   })
 
   it('marks the current nav link and offers a skip link', () => {

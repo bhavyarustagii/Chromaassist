@@ -1,6 +1,6 @@
 # ChromaAssist API
 
-Small Express + SQLite service that stores anonymous colour-vision profiles (type, severity, method). No accounts, no passwords.
+Small Express + SQLite service. It stores anonymous colour-vision profiles, and optional user accounts (username and password) with a saved profile and a history of calibration tests. Everything lives in one SQLite file (`DATABASE_PATH`), so it is still there after the server or the app is closed. Keep that file on a persistent disk when you deploy.
 
 ## Run
 
@@ -20,6 +20,27 @@ npm run build -w server && npm run start -w server
 | GET | `/api/profiles/:id` | none | `200` profile (never the token) |
 | PUT | `/api/profiles/:id` | `x-edit-token` | `200` updated profile |
 | DELETE | `/api/profiles/:id` | `x-edit-token` | `204` |
+
+### Accounts, profile and records
+
+Sign in returns a session token. Send it as `Authorization: Bearer <token>`. Sessions last `SESSION_DAYS` (default 30).
+
+| Method | Path | Auth | Result |
+|---|---|---|---|
+| POST | `/api/auth/register` | none | `201 {token, user}` for `{username, password}` |
+| POST | `/api/auth/login` | none | `200 {token, user}` |
+| POST | `/api/auth/logout` | Bearer | `204` |
+| GET | `/api/auth/me` | Bearer | `200 {user}` |
+| DELETE | `/api/auth/me` | Bearer | `204`, deletes the account, its profile and records |
+| GET / PUT / DELETE | `/api/me/profile` | Bearer | the account's profile `{type, severity, method}` |
+| GET | `/api/records` | Bearer | `200 {records}`, newest first |
+| POST | `/api/records` | Bearer | `201` record: `{status, type, severity, thresholds{L,M,S}, severities{L,M,S}, trials, durationSec?, takenAt?}` |
+| DELETE | `/api/records/:id` | Bearer | `204` |
+| DELETE | `/api/records` | Bearer | `204`, clears the user's records |
+
+Usernames are 3 to 24 characters (letters, numbers, dot, dash, underscore) and are unique ignoring case. Passwords are 8 to 128 characters and are stored only as a salted scrypt hash. Sign-in and sign-up have their own rate limit (`AUTH_RATE_LIMIT_MAX` per window). A wrong username and a wrong password give the same answer. Extra error codes: `username_taken` 409, `invalid_credentials` 401, `auth_required` 401.
+
+Account limits: there is no password reset or email, so a forgotten password cannot be recovered. Session tokens are kept in the browser's localStorage, so the XSS and plain-HTTP cautions below apply to them too.
 
 `type`: protan, deutan, tritan, normal. `severity`: number 0 to 1. `method`: calibration or manual. Unknown fields are rejected.
 

@@ -9,6 +9,8 @@ export const testConfig = (overrides: Partial<Config> = {}): Config => ({
   rateLimitMax: 1000,
   rateLimitWindowMs: 60_000,
   trustProxy: 0,
+  authRateLimitMax: 1000,
+  sessionDays: 30,
   ...overrides,
 })
 

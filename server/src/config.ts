@@ -7,6 +7,8 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(100),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(60_000),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
+  SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 })
 
 export interface Config {
@@ -16,6 +18,8 @@ export interface Config {
   rateLimitMax: number
   rateLimitWindowMs: number
   trustProxy: number
+  authRateLimitMax: number
+  sessionDays: number
 }
 
 /** Reads and validates environment variables. Throws a readable error for bad values. */
@@ -33,5 +37,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     rateLimitMax: e.RATE_LIMIT_MAX,
     rateLimitWindowMs: e.RATE_LIMIT_WINDOW_MS,
     trustProxy: e.TRUST_PROXY,
+    authRateLimitMax: e.AUTH_RATE_LIMIT_MAX,
+    sessionDays: e.SESSION_DAYS,
   }
 }

@@ -1,12 +1,15 @@
 import { NavLink, Outlet } from 'react-router'
+import { useAuth } from '../auth/AuthContext'
 
 const LINKS = [
   { to: '/', label: 'Home', end: true },
   { to: '/calibrate', label: 'Calibrate', end: false },
   { to: '/live', label: 'Live view', end: false },
+  { to: '/records', label: 'Recorded data', end: false },
 ]
 
 export default function Layout() {
+  const auth = useAuth()
   return (
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="skip-link">Skip to content</a>
@@ -18,6 +21,9 @@ export default function Layout() {
               {l.label}
             </NavLink>
           ))}
+          <NavLink to="/account" className="navlink">
+            {auth.status === 'signedIn' && auth.user ? `Signed in: ${auth.user.username}` : 'Sign in'}
+          </NavLink>
         </nav>
       </header>
       <main id="main" tabIndex={-1} className="flex-1 outline-none">

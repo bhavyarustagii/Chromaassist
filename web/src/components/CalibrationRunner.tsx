@@ -8,6 +8,9 @@ import { TYPE_LABELS } from '../core/labels'
 import { mulberry32, type Trial } from '../core/stimulus'
 import { getProfileRepository } from '../profile/getProfileRepository'
 import type { ProfileRepository, StorageMode } from '../profile/ProfileRepository'
+import { getRecordRepository } from '../records/getRecordRepository'
+import type { RecordRepository } from '../records/RecordRepository'
+import type { NewRecord } from '../records/types'
 import GlassPanel from './GlassPanel'
 
 type Phase = 'instructions' | 'testing' | 'result'
@@ -20,7 +23,21 @@ const BACKGROUND = (() => {
 
 const AXIS_NAMES = { L: 'L axis (protan-type)', M: 'M axis (deutan-type)', S: 'S axis (tritan-type)' } as const
 
-export default function CalibrationRunner({ repository }: { repository?: ProfileRepository }) {
+function toRecord(outcome: CalibrationOutcome, trials: number, durationSec: number): NewRecord {
+  const { L, M, S } = outcome.axes
+  return {
+    takenAt: new Date().toISOString(),
+    status: outcome.status,
+    type: outcome.status === 'ok' ? outcome.type : null,
+    severity: outcome.status === 'ok' ? outcome.severity : null,
+    thresholds: { L: L.threshold, M: M.threshold, S: S.threshold },
+    severities: { L: L.severity, M: M.severity, S: S.severity },
+    trials,
+    durationSec,
+  }
+}
+
+export default function CalibrationRunner({ repository, recordRepository }: { repository?: ProfileRepository; recordRepository?: RecordRepository }) {
   const [phase, setPhase] = useState<Phase>('instructions')
   const [trial, setTrial] = useState<Trial | null>(null)
   const [progress, setProgress] = useState(0)
@@ -28,12 +45,16 @@ export default function CalibrationRunner({ repository }: { repository?: Profile
   const [outcome, setOutcome] = useState<CalibrationOutcome | null>(null)
   const [saved, setSaved] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
   const [savedTo, setSavedTo] = useState<StorageMode>('local')
+  const [recorded, setRecorded] = useState<'idle' | 'saved' | 'failed'>('idle')
   const sessionRef = useRef<CalibrationSession | null>(null)
+  const startedAtRef = useRef(0)
 
   const start = useCallback(() => {
     const seed = Math.floor(Math.random() * 2 ** 32)
     const session = new CalibrationSession(mulberry32(seed))
     sessionRef.current = session
+    startedAtRef.current = Date.now()
+    setRecorded('idle')
     setTrial(session.currentTrial())
     setProgress(0)
     setQuestionNo(1)
@@ -48,14 +69,23 @@ export default function CalibrationRunner({ repository }: { repository?: Profile
     session.answer(index)
     setProgress(session.progress())
     if (session.done) {
-      setOutcome(session.result())
+      const result = session.result()
+      setOutcome(result)
       setTrial(null)
       setPhase('result')
+      if (result) {
+        // Every finished test is kept, whether or not the person also saves it as their profile.
+        const record = toRecord(result, session.trialsAnswered, Math.round((Date.now() - startedAtRef.current) / 1000))
+        void (recordRepository ?? getRecordRepository())
+          .add(record)
+          .then(() => setRecorded('saved'))
+          .catch(() => setRecorded('failed'))
+      }
     } else {
       setTrial(session.currentTrial())
       setQuestionNo((n) => n + 1)
     }
-  }, [])
+  }, [recordRepository])
 
   useEffect(() => {
     if (phase !== 'testing') return
@@ -185,6 +215,10 @@ export default function CalibrationRunner({ repository }: { repository?: Profile
         {saved === 'saved' && savedTo === 'server' && 'Saved on the server and on this device. The live view will use it.'}
         {saved === 'saved' && savedTo === 'local' && 'Saved on this device. The live view will use it.'}
         {saved === 'failed' && 'The profile could not be saved. Check that browser storage is allowed, then try again.'}
+      </p>
+      <p role="status" className="mt-2 text-sm text-muted">
+        {recorded === 'saved' && (<>This test was added to your <Link to="/records" className="underline">recorded data</Link>.</>)}
+        {recorded === 'failed' && 'This test could not be added to your recorded data. Check that browser storage is allowed.'}
       </p>
     </GlassPanel>
   )
