@@ -1,8 +1,8 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import Database from 'better-sqlite3'
+import { DatabaseSync } from 'node:sqlite'
 
-export type Db = Database.Database
+export type Db = DatabaseSync
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS profiles (
@@ -18,8 +18,8 @@ CREATE TABLE IF NOT EXISTS profiles (
 /** Opens (and creates) the database. ':memory:' gives a throwaway database for tests. */
 export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
-  const db = new Database(path)
-  if (path !== ':memory:') db.pragma('journal_mode = WAL')
+  const db = new DatabaseSync(path)
+  if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL')
   db.exec(SCHEMA)
   return db
 }

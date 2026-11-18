@@ -11,7 +11,7 @@ the device. The severity is a relative screening estimate, not a diagnosis.
 
 Stack: web/ = Vite + React + TypeScript (strict, no "any") + Tailwind +
 react-router. Recolouring runs in a WebGL fragment shader. server/ = Node +
-Express + TypeScript + SQLite (better-sqlite3) + zod. Tests: Vitest (+ supertest).
+Express + TypeScript + SQLite (built-in node:sqlite) + zod. Tests: Vitest (+ supertest).
 CI: GitHub Actions. npm workspaces at the root.
 
 OOAD (keep these names): interfaces CameraSource, SpeechOutput,
