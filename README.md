@@ -97,7 +97,7 @@ Test counts and coverage are measured by CI on every push. Web coverage is lower
 - The Machado matrices were typed from republished tables and not checked against the paper.
 - The tritan shift matrix and all calibration thresholds are untuned first guesses. See `docs/VALIDATION.md`.
 - Validation uses Chrome DevTools vision-deficiency emulation, not people with CVD. It shows the test is self-consistent, not clinically accurate.
-- Results depend on the screen, brightness and room light. The calibration flags results where a patch may have clipped on the display.
+- Results depend on the screen, brightness and room light. Stimulus colours are built to stay inside the sRGB range, but a poorly set display can still change them.
 - `node:sqlite` is marked experimental by Node and prints a warning at start-up.
 - Anonymous profiles: whoever holds the edit token can change or delete the profile, and a lost token cannot be recovered.
 - Camera access needs HTTPS (or localhost). Chrome and Edge only.
