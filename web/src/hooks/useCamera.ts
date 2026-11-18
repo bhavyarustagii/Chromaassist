@@ -39,6 +39,8 @@ export function buildConstraints(deviceId?: string): MediaStreamConstraints {
   const video: MediaTrackConstraints = {
     width: { ideal: 1280 },
     height: { ideal: 720 },
+    // 30 fps is plenty for colour work; asking for 60 only makes the browser decode and upload twice as many frames.
+    frameRate: { ideal: 30 },
   }
   if (deviceId) video.deviceId = { exact: deviceId }
   else video.facingMode = 'user'

@@ -51,3 +51,13 @@ A normal-vision tester was reported as mild tritan with a single shared baseline
 | Tester | Screen / brightness | Run | L | M | S | Reported type |
 |---|---|---|---|---|---|---|
 |  |  |  |  |  |  |  |
+
+## Lighting checks (fill this in)
+
+| Scene | Auto brightness | Reticle colour name before | After | Notes |
+|---|---|---|---|---|
+| Normal room |  |  |  |  |
+| Dim room (one lamp) |  |  |  |  |
+| Bright window behind subject |  |  |  |  |
+
+The `AUTO_TARGET_LINEAR`, `AUTO_SMOOTHING` and slider limits are in `web/src/core/lighting.ts` and are untuned.

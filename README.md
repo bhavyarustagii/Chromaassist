@@ -19,6 +19,7 @@ Roughly 1 in 12 men and 1 in 200 women have some form of CVD. Everyday tasks suc
 - **Live recolouring** of the webcam feed on the GPU (WebGL fragment shader), with a split view: original on the left, corrected on the right.
 - **Simulation view** to show how the scene looks with the selected deficiency.
 - **Adaptive calibration test** (2-down-1-up staircase) that estimates type (protan, deutan, tritan or normal) and severity. Manual selection is available too.
+- **Lighting controls**: brightness (in stops), contrast and an auto-brightness mode, applied to the picture and to the colour names, so a dim room is easier to work in. The camera itself is never changed.
 - **Colour naming**: point the reticle at something and the app names the colour (12 names) and can speak it.
 - **Profiles**: stored on the device by default, and optionally on the API as an anonymous profile with an edit token.
 - **Privacy**: video frames are processed in the browser and never uploaded. Only `{type, severity, method}` is ever sent, and only if the API is configured.
@@ -69,7 +70,7 @@ npm run coverage --workspaces --if-present
 npm run build
 ```
 
-Test counts and coverage are measured by CI on every push. Web coverage is lower than the server's because the WebGL and camera paths cannot run in jsdom. Those are checked by hand (see Validation).
+Test counts and coverage are measured by CI on every push. The renderer is tested against a fake WebGL context, so shader maths and real-camera behaviour are not proven by the unit tests. Those are checked by hand (see Validation). CI fails if web coverage drops below the floors set in `web/vite.config.ts`.
 
 ## Environment variables
 
@@ -87,6 +88,7 @@ Test counts and coverage are measured by CI on every push. Web coverage is lower
 - **GPU recolouring.** A single fragment shader does sRGB to linear, matrix multiply and back, so the cost per frame stays small.
 - **Machado et al. (2009) matrices** for simulation. Severity is a linear blend from identity, which is an approximation.
 - **Staircase calibration** with luminance jitter, so a patch cannot be solved by brightness alone, and a seeded RNG so tests are reproducible.
+- **Frame-rate work**: the renderer uploads a texture only when the camera supplies a new frame, never draws more pixels than the camera sends, precomputes uniforms so a frame allocates nothing, skips the sRGB maths for untouched pixels, and asks the camera for 30 fps. The FPS shown counts real video frames.
 - **Median sampling** of a small crop from the original video (not the recoloured one) for stable colour names, with a stability check before anything is spoken.
 - **Interfaces at the edges** (camera, speech, storage) so each can be faked in tests.
 - **Anonymous profiles**: no accounts. Only a SHA-256 hash of the edit token is stored.

@@ -27,7 +27,7 @@ describe('classifyCameraError', () => {
 describe('buildConstraints', () => {
   it('asks for ideal 1280x720 and user-facing camera by default', () => {
     expect(buildConstraints()).toEqual({
-      video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, facingMode: 'user' },
       audio: false,
     })
   })

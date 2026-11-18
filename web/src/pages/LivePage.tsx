@@ -3,12 +3,14 @@ import { WebcamSource } from '../camera/CameraSource'
 import ColourNamePanel from '../components/ColourNamePanel'
 import ControlsPanel, { type ControlsState } from '../components/ControlsPanel'
 import GlassPanel from '../components/GlassPanel'
+import LightingPanel, { NEUTRAL_LIGHTING_STATE, type LightingState } from '../components/LightingPanel'
 import LiveStage from '../components/LiveStage'
 import Reticle from '../components/Reticle'
 import StatusBar from '../components/StatusBar'
 import { shaderParams } from '../core/Recolourer'
 import { TYPE_LABELS } from '../core/labels'
 import { toggleOriginal } from '../core/splitToggle'
+import { useAutoExposure } from '../hooks/useAutoExposure'
 import { useCamera } from '../hooks/useCamera'
 import { useColourNaming } from '../hooks/useColourNaming'
 import { useStoredProfile } from '../hooks/useProfile'
@@ -29,6 +31,7 @@ export default function LivePage() {
     split: 0.5,
     simulateView: false,
   })
+  const [lighting, setLighting] = useState<LightingState>(NEUTRAL_LIGHTING_STATE)
   const previousSplit = useRef(0.5)
   const videoRef = useRef<HTMLVideoElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -49,8 +52,8 @@ export default function LivePage() {
 
   const uniforms = useMemo<RenderUniforms>(() => {
     const p = shaderParams({ type: controls.type, severity: controls.severity, strength: controls.strength })
-    return { ...p, split: controls.split, simulateView: controls.simulateView }
-  }, [controls])
+    return { ...p, split: controls.split, simulateView: controls.simulateView, exposure: lighting.exposure, contrast: lighting.contrast }
+  }, [controls, lighting.exposure, lighting.contrast])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -68,7 +71,17 @@ export default function LivePage() {
   }, [])
 
   const streaming = camera.state === 'streaming'
-  const reading = useColourNaming({ enabled: namingOn && streaming, videoRef, containerRef: stageRef, reticle, mirror, announcer, speechOn })
+  useAutoExposure(lighting.auto && streaming, videoRef, lighting.exposure, (exposure) => setLighting((l) => ({ ...l, exposure })))
+  const reading = useColourNaming({
+    enabled: namingOn && streaming,
+    videoRef,
+    containerRef: stageRef,
+    reticle,
+    mirror,
+    announcer,
+    speechOn,
+    lighting,
+  })
 
   const changeSpeech = (on: boolean) => {
     if (on) {
@@ -180,6 +193,7 @@ export default function LivePage() {
             onMutedChange={changeMuted}
             streaming={streaming}
           />
+          <LightingPanel value={lighting} onChange={setLighting} />
           <ControlsPanel value={controls} onChange={setControls} />
         </aside>
       </div>
