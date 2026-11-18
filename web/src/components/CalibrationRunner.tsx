@@ -6,7 +6,8 @@ import type { CalibrationOutcome } from '../core/classify'
 import { linearToSrgb } from '../core/Recolourer'
 import { TYPE_LABELS } from '../core/labels'
 import { mulberry32, type Trial } from '../core/stimulus'
-import { getProfileRepository, type ProfileRepository } from '../profile/ProfileRepository'
+import { getProfileRepository } from '../profile/getProfileRepository'
+import type { ProfileRepository, StorageMode } from '../profile/ProfileRepository'
 import GlassPanel from './GlassPanel'
 
 type Phase = 'instructions' | 'testing' | 'result'
@@ -26,6 +27,7 @@ export default function CalibrationRunner({ repository }: { repository?: Profile
   const [questionNo, setQuestionNo] = useState(1)
   const [outcome, setOutcome] = useState<CalibrationOutcome | null>(null)
   const [saved, setSaved] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
+  const [savedTo, setSavedTo] = useState<StorageMode>('local')
   const sessionRef = useRef<CalibrationSession | null>(null)
 
   const start = useCallback(() => {
@@ -69,12 +71,14 @@ export default function CalibrationRunner({ repository }: { repository?: Profile
     if (!outcome || outcome.status !== 'ok') return
     setSaved('saving')
     try {
-      await (repository ?? getProfileRepository()).save({
+      const repo = repository ?? getProfileRepository()
+      await repo.save({
         type: outcome.type,
         severity: outcome.severity,
         method: 'calibration',
         savedAt: new Date().toISOString(),
       })
+      setSavedTo(repo.mode ?? 'local')
       setSaved('saved')
     } catch {
       setSaved('failed')
@@ -178,7 +182,8 @@ export default function CalibrationRunner({ repository }: { repository?: Profile
         {saved === 'saved' && <Link to="/live" className="btn btn-primary">Open live view</Link>}
       </div>
       <p role="status" className="mt-3 text-sm">
-        {saved === 'saved' && 'Saved on this device. The live view will use it.'}
+        {saved === 'saved' && savedTo === 'server' && 'Saved on the server and on this device. The live view will use it.'}
+        {saved === 'saved' && savedTo === 'local' && 'Saved on this device. The live view will use it.'}
         {saved === 'failed' && 'The profile could not be saved. Check that browser storage is allowed, then try again.'}
       </p>
     </GlassPanel>

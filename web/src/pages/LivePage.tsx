@@ -38,7 +38,7 @@ export default function LivePage() {
   const [muted, setMuted] = useState(false)
   const speech = useMemo(() => new SpeechSynthesisOutput(), [])
   const announcer = useMemo(() => new SpeechAnnouncer(speech), [speech])
-  const { profile: stored } = useStoredProfile()
+  const { profile: stored, mode: storageMode } = useStoredProfile()
   const [appliedProfile, setAppliedProfile] = useState<string | null>(null)
 
   // When a saved profile arrives, use it once as the starting type and severity.
@@ -88,7 +88,9 @@ export default function LivePage() {
     controls.type === 'normal'
       ? 'Normal (no change)'
       : `${TYPE_LABELS[controls.type].split(' ')[0]}, severity ${controls.severity.toFixed(2)}, strength ${controls.strength.toFixed(2)}`
-  const profileSource = stored ? (stored.method === 'calibration' ? ' (from calibration)' : ' (saved)') : ' (set by hand)'
+  const profileSource = stored
+    ? `${stored.method === 'calibration' ? ' (from calibration)' : ' (saved)'}, stored ${storageMode === 'server' ? 'on the server' : 'on this device'}`
+    : ' (set by hand, not saved)'
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-8 pt-8">

@@ -11,7 +11,12 @@ export interface StoredProfile {
   savedAt: string
 }
 
+/** Where the last operation actually read from or wrote to. */
+export type StorageMode = 'server' | 'local'
+
 export interface ProfileRepository {
+  /** Optional: repositories that can fall back report where the profile lives. */
+  readonly mode?: StorageMode
   load(): Promise<StoredProfile | null>
   save(profile: StoredProfile): Promise<void>
   clear(): Promise<void>
@@ -76,11 +81,4 @@ export class LocalStorageProfileRepository implements ProfileRepository {
   async clear(): Promise<void> {
     this.storage.removeItem(this.key)
   }
-}
-
-let shared: ProfileRepository | null = null
-/** One shared repository for the app (lazy, so tests without localStorage still import cleanly). */
-export function getProfileRepository(): ProfileRepository {
-  if (!shared) shared = new LocalStorageProfileRepository()
-  return shared
 }
