@@ -1,0 +1,208 @@
+import { FpsMeter } from './FpsMeter'
+import { backingSize, containScale } from './geometry'
+import { FRAGMENT_SRC, VERTEX_SRC } from './shaders'
+
+/** Row-major 3x3 identity. */
+export const IDENTITY_3X3: readonly number[] = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+
+interface GlResources {
+  program: WebGLProgram
+  texture: WebGLTexture
+  buffer: WebGLBuffer
+  uScale: WebGLUniformLocation | null
+  uMirror: WebGLUniformLocation | null
+  uMatrix: WebGLUniformLocation | null
+}
+
+export function isWebGLSupported(): boolean {
+  try {
+    return document.createElement('canvas').getContext('webgl') !== null
+  } catch {
+    return false
+  }
+}
+
+/** Plain-TS WebGL renderer: uploads each video frame as a texture and draws a full-screen quad. */
+export class VideoRenderer {
+  readonly fps = new FpsMeter()
+  private readonly canvas: HTMLCanvasElement
+  private readonly video: HTMLVideoElement
+  private gl: WebGLRenderingContext | null = null
+  private res: GlResources | null = null
+  private running = false
+  private contextLost = false
+  private rafId = 0
+  private vfcId = 0
+  private mirror = true
+  private matrix: readonly number[] = IDENTITY_3X3
+  private observer: ResizeObserver | null = null
+
+  constructor(canvas: HTMLCanvasElement, video: HTMLVideoElement) {
+    this.canvas = canvas
+    this.video = video
+    this.initGl()
+    canvas.addEventListener('webglcontextlost', this.onLost)
+    canvas.addEventListener('webglcontextrestored', this.onRestored)
+    if (typeof ResizeObserver !== 'undefined') {
+      this.observer = new ResizeObserver(() => this.draw())
+      this.observer.observe(canvas)
+    }
+  }
+
+  setMirror(mirror: boolean): void {
+    this.mirror = mirror
+    this.draw()
+  }
+
+  /** Row-major 3x3 matrix applied in linear RGB. */
+  setMatrix(rowMajor: readonly number[]): void {
+    if (rowMajor.length !== 9) throw new Error('matrix must have 9 entries')
+    this.matrix = rowMajor
+    this.draw()
+  }
+
+  start(): void {
+    if (this.running) return
+    this.running = true
+    this.schedule()
+  }
+
+  stop(): void {
+    this.running = false
+    this.cancel()
+  }
+
+  dispose(): void {
+    this.stop()
+    this.observer?.disconnect()
+    this.canvas.removeEventListener('webglcontextlost', this.onLost)
+    this.canvas.removeEventListener('webglcontextrestored', this.onRestored)
+    this.releaseGl()
+  }
+
+  private initGl(): void {
+    const gl = this.canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' })
+    if (!gl) throw new Error('WebGL is not supported')
+    const program = gl.createProgram()
+    const texture = gl.createTexture()
+    const buffer = gl.createBuffer()
+    if (!program || !texture || !buffer) throw new Error('Could not allocate WebGL resources')
+
+    const compile = (type: number, src: string): WebGLShader => {
+      const shader = gl.createShader(type)
+      if (!shader) throw new Error('Could not create shader')
+      gl.shaderSource(shader, src)
+      gl.compileShader(shader)
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        throw new Error(`Shader compile error: ${gl.getShaderInfoLog(shader) ?? 'unknown'}`)
+      }
+      return shader
+    }
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX_SRC))
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT_SRC))
+    gl.linkProgram(program)
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(`Program link error: ${gl.getProgramInfoLog(program) ?? 'unknown'}`)
+    }
+    gl.useProgram(program)
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+    const aPos = gl.getAttribLocation(program, 'aPos')
+    gl.enableVertexAttribArray(aPos)
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0)
+
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.uniform1i(gl.getUniformLocation(program, 'uTex'), 0)
+
+    this.gl = gl
+    this.res = {
+      program,
+      texture,
+      buffer,
+      uScale: gl.getUniformLocation(program, 'uScale'),
+      uMirror: gl.getUniformLocation(program, 'uMirror'),
+      uMatrix: gl.getUniformLocation(program, 'uMatrix'),
+    }
+  }
+
+  private releaseGl(): void {
+    const { gl, res } = this
+    if (gl && res && !gl.isContextLost()) {
+      gl.deleteProgram(res.program)
+      gl.deleteTexture(res.texture)
+      gl.deleteBuffer(res.buffer)
+    }
+    this.gl = null
+    this.res = null
+  }
+
+  private readonly onLost = (e: Event): void => {
+    e.preventDefault() // required so the browser may restore the context
+    this.contextLost = true
+    this.cancel()
+    this.gl = null
+    this.res = null
+  }
+
+  private readonly onRestored = (): void => {
+    this.contextLost = false
+    this.initGl()
+    if (this.running) this.schedule()
+  }
+
+  private schedule(): void {
+    if (!this.running || this.contextLost) return
+    if ('requestVideoFrameCallback' in this.video) {
+      this.vfcId = this.video.requestVideoFrameCallback(this.tick)
+    } else {
+      this.rafId = requestAnimationFrame(this.tick)
+    }
+  }
+
+  private cancel(): void {
+    if (this.vfcId && 'cancelVideoFrameCallback' in this.video) this.video.cancelVideoFrameCallback(this.vfcId)
+    if (this.rafId) cancelAnimationFrame(this.rafId)
+    this.vfcId = 0
+    this.rafId = 0
+  }
+
+  private readonly tick = (now: number): void => {
+    if (this.draw()) this.fps.tick(now)
+    this.schedule()
+  }
+
+  /** Returns true if a frame was drawn. */
+  private draw(): boolean {
+    const { gl, res, video, canvas } = this
+    if (!gl || !res || this.contextLost) return false
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.videoWidth === 0) return false
+
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
+    const [w, h] = backingSize(canvas.clientWidth, canvas.clientHeight, dpr, 2)
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w
+      canvas.height = h
+    }
+    gl.viewport(0, 0, w, h)
+    gl.clearColor(0.043, 0.051, 0.063, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, res.texture)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video)
+
+    const [sx, sy] = containScale(video.videoWidth, video.videoHeight, w, h)
+    gl.uniform2f(res.uScale, sx, sy)
+    gl.uniform1f(res.uMirror, this.mirror ? 1 : 0)
+    // GLSL mat3 is column-major: transpose our row-major input.
+    const m = this.matrix
+    gl.uniformMatrix3fv(res.uMatrix, false, [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]])
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    return true
+  }
+}
