@@ -1,4 +1,18 @@
+import { originAllowed } from './app.js'
 import { loadConfig } from './config.js'
+
+describe('originAllowed', () => {
+  it('matches exact origins and any port for a ":*" entry, nothing else', () => {
+    const list = ['https://app.example', 'http://localhost:*']
+    expect(originAllowed('https://app.example', list)).toBe(true)
+    expect(originAllowed('http://localhost:5177', list)).toBe(true)
+    expect(originAllowed('http://localhost', list)).toBe(false)
+    expect(originAllowed('http://localhost:5177.evil.com', list)).toBe(false)
+    expect(originAllowed('http://localhost:abc', list)).toBe(false)
+    expect(originAllowed('https://evil.example', list)).toBe(false)
+    expect(originAllowed('https://app.example:8080', list)).toBe(false)
+  })
+})
 
 describe('loadConfig', () => {
   it('uses defaults and parses the origin list', () => {

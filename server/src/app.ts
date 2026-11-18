@@ -43,6 +43,19 @@ const errorHandler = (logger: Pick<Console, 'error'>): ErrorRequestHandler => (e
   res.status(500).json(errorBody('internal_error', 'Something went wrong.'))
 }
 
+/**
+ * True when the browser origin is on the allow list. An entry may end in ":*" to allow any port,
+ * for example "http://localhost:*", because the dev server moves to another port when 5173 is taken.
+ */
+export function originAllowed(origin: string, allowed: readonly string[]): boolean {
+  return allowed.some((entry) => {
+    if (entry === origin) return true
+    if (!entry.endsWith(':*')) return false
+    const prefix = entry.slice(0, -1) // keeps the colon
+    return origin.startsWith(prefix) && /^\d{1,5}$/.test(origin.slice(prefix.length))
+  })
+}
+
 export function createApp({ db, config, logger = console, mailer = createMailer(config) }: AppDeps): Express {
   const app = express()
   app.disable('x-powered-by')
@@ -52,7 +65,7 @@ export function createApp({ db, config, logger = console, mailer = createMailer(
   app.use(
     cors({
       // Requests without an Origin header (curl, server to server) are allowed; browsers must be on the list.
-      origin: (origin, callback) => callback(null, !origin || config.corsOrigins.includes(origin)),
+      origin: (origin, callback) => callback(null, !origin || originAllowed(origin, config.corsOrigins)),
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'x-edit-token', 'Authorization'],
       maxAge: 600,

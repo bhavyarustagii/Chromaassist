@@ -53,12 +53,12 @@ Requirements: **Node 22.13 or newer** (24 LTS recommended) and Chrome or Edge. N
 
 ```
 npm install
-cp server/.env.example server/.env      # Windows: copy server\.env.example server\.env
-cp web/.env.example web/.env
-npm run dev                             # web on :5173, API on :3001
+npm run dev:all                         # web on :5173 (or the next free port), API on :3001
 ```
 
-Web only (profiles stay on the device): `npm run dev:web`.
+No `.env` files are needed in development: `web/.env.development` points the app at `http://localhost:3001`, and the API accepts any `localhost` port. Without a mail key, confirmation and reset links are printed in the API's terminal.
+
+Web only (no accounts; profiles and records stay on the device): `npm run dev:web`.
 
 ## Tests and checks
 
