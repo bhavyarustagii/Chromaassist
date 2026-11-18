@@ -4,11 +4,14 @@ import type { Config } from '../config.js'
 import { AccountStore, type UserRow } from '../accountStore.js'
 import { HttpError, errorBody } from '../errors.js'
 import { DUMMY_HASH_PROMISE, hashPassword, verifyPassword } from '../passwords.js'
-import { credentialsSchema, idSchema, profileBodySchema, recordBodySchema } from '../schemas.js'
+import { resetPasswordMail, verifyEmailMail, type Mailer } from '../mailer.js'
+import { emailBodySchema, forgotSchema, idSchema, loginSchema, profileBodySchema, recordBodySchema, registerSchema, resetSchema, tokenBodySchema } from '../schemas.js'
 import { hashToken, newId, newToken } from '../tokens.js'
 import { parse } from './parse.js'
 
 const DAY_MS = 86_400_000
+const VERIFY_HOURS = 24
+const RESET_HOURS = 1
 
 declare module 'express-serve-static-core' {
   interface Request {
@@ -17,10 +20,10 @@ declare module 'express-serve-static-core' {
   }
 }
 
-const publicUser = (u: UserRow) => ({ id: u.id, username: u.username, createdAt: u.createdAt })
+const publicUser = (u: UserRow) => ({ id: u.id, username: u.username, createdAt: u.createdAt, email: u.email, emailVerified: u.emailVerified })
 
 /** Accounts, login sessions, the account profile and calibration records. */
-export function createAccountRouter(store: AccountStore, config: Config): Router {
+export function createAccountRouter(store: AccountStore, config: Config, mailer: Mailer, logger: Pick<Console, 'error'> = console): Router {
   const router = Router()
 
   const authLimiter = rateLimit({
@@ -53,28 +56,103 @@ export function createAccountRouter(store: AccountStore, config: Config): Router
     return { token, user: publicUser(user) }
   }
 
+  /** Creates a one-time link token and mails it. A mail failure is logged, never shown as a server error. */
+  const sendLink = async (user: { id: string; username: string }, email: string, kind: 'verify' | 'reset'): Promise<boolean> => {
+    const token = newToken()
+    const now = new Date()
+    const hours = kind === 'verify' ? VERIFY_HOURS : RESET_HOURS
+    store.createEmailToken(hashToken(token), user.id, kind, email, now.toISOString(), new Date(now.getTime() + hours * 3_600_000).toISOString())
+    const link = `${config.appUrl}/${kind === 'verify' ? 'verify-email' : 'reset-password'}?token=${encodeURIComponent(token)}`
+    try {
+      await mailer.send(kind === 'verify' ? verifyEmailMail(email, link) : resetPasswordMail(email, user.username, link))
+      return true
+    } catch (err) {
+      logger.error(err)
+      return false
+    }
+  }
+
   router.post('/auth/register', authLimiter, async (req, res) => {
-    const { username, password } = parse(credentialsSchema, req.body, 'sign-up details')
+    const { username, password, email } = parse(registerSchema, req.body, 'sign-up details')
     if (store.findUserByName(username)) throw new HttpError(409, 'username_taken', 'That username is already taken.')
+    if (email && store.findUserByEmail(email)) throw new HttpError(409, 'email_taken', 'That email is already used by another account.')
     const id = newId()
     const now = new Date().toISOString()
     try {
-      store.createUser(id, username, await hashPassword(password), now)
+      store.createUser(id, username, await hashPassword(password), now, email ?? null)
     } catch (err) {
-      // Two sign-ups with the same name at once: the UNIQUE constraint decides.
-      if (err instanceof Error && /UNIQUE/i.test(err.message)) throw new HttpError(409, 'username_taken', 'That username is already taken.')
+      // Two sign-ups with the same name or email at once: the UNIQUE constraint decides.
+      if (err instanceof Error && /UNIQUE/i.test(err.message)) {
+        throw new HttpError(409, /email/i.test(err.message) ? 'email_taken' : 'username_taken', /email/i.test(err.message) ? 'That email is already used by another account.' : 'That username is already taken.')
+      }
       throw err
     }
+    if (email) await sendLink({ id, username }, email, 'verify')
     res.status(201).json(startSession(store.findUserById(id) as UserRow))
   })
 
   router.post('/auth/login', authLimiter, async (req, res) => {
-    const { username, password } = parse(credentialsSchema, req.body, 'sign-in details')
-    const user = store.findUserByName(username)
+    const { username: who, password } = parse(loginSchema, req.body, 'sign-in details')
+    const user = who.includes('@') ? store.findUserByEmail(who) : store.findUserByName(who)
     // Same work whether or not the user exists, and one message for both failures.
     const ok = await verifyPassword(password, user ? user.passwordHash : await DUMMY_HASH_PROMISE)
     if (!user || !ok) throw new HttpError(401, 'invalid_credentials', 'Wrong username or password.')
     res.json(startSession(user))
+  })
+
+  router.post('/auth/verify-email', authLimiter, (req, res) => {
+    const { token } = parse(tokenBodySchema, req.body, 'token')
+    const now = new Date().toISOString()
+    const used = store.consumeEmailToken(hashToken(token), 'verify', now)
+    const user = used && store.findUserById(used.userId)
+    // The address must still be the one the link was sent to (it may have been changed since).
+    if (!used || !user || user.email?.toLowerCase() !== used.email.toLowerCase()) {
+      throw new HttpError(400, 'invalid_token', 'This link is not valid any more. Ask for a new one from your account page.')
+    }
+    store.markEmailVerified(user.id, now)
+    res.json({ email: user.email })
+  })
+
+  router.post('/auth/forgot-password', authLimiter, async (req, res) => {
+    const { email } = parse(forgotSchema, req.body, 'email')
+    const user = store.findUserByEmail(email)
+    // Only a confirmed address gets a link, and the answer is the same either way so nobody can probe for accounts.
+    if (user?.email && user.emailVerified) await sendLink(user, user.email, 'reset')
+    res.json({ ok: true })
+  })
+
+  router.post('/auth/reset-password', authLimiter, async (req, res) => {
+    const { token, password } = parse(resetSchema, req.body, 'reset details')
+    const used = store.consumeEmailToken(hashToken(token), 'reset', new Date().toISOString())
+    const user = used && store.findUserById(used.userId)
+    if (!used || !user || user.email?.toLowerCase() !== used.email.toLowerCase()) {
+      throw new HttpError(400, 'invalid_token', 'This link is not valid any more. Ask for a new one.')
+    }
+    store.setPassword(user.id, await hashPassword(password))
+    store.deleteSessionsForUser(user.id) // anyone signed in with the old password is signed out
+    res.json({ ok: true })
+  })
+
+  router.put('/me/email', requireUser, async (req, res) => {
+    const { email } = parse(emailBodySchema, req.body, 'email')
+    const user = req.user as UserRow
+    const other = store.findUserByEmail(email)
+    if (other && other.id !== user.id) throw new HttpError(409, 'email_taken', 'That email is already used by another account.')
+    if (user.email?.toLowerCase() !== email.toLowerCase()) store.setEmail(user.id, email)
+    const sent = !user.emailVerified || user.email?.toLowerCase() !== email.toLowerCase() ? await sendLink(user, email, 'verify') : true
+    res.json({ user: publicUser(store.findUserById(user.id) as UserRow), mailSent: sent })
+  })
+
+  router.delete('/me/email', requireUser, (req, res) => {
+    store.setEmail((req.user as UserRow).id, null)
+    res.status(204).end()
+  })
+
+  router.post('/me/email/resend', requireUser, authLimiter, async (req, res) => {
+    const user = req.user as UserRow
+    if (!user.email) throw new HttpError(400, 'no_email', 'Add an email address first.')
+    if (user.emailVerified) throw new HttpError(409, 'already_verified', 'This email is already confirmed.')
+    res.json({ mailSent: await sendLink(user, user.email, 'verify') })
   })
 
   router.post('/auth/logout', requireUser, (req, res) => {

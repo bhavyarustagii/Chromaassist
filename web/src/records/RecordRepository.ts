@@ -133,7 +133,7 @@ export class ApiRecordRepository implements RecordRepository {
 }
 
 /** The fields the server accepts: everything except the local id and the pending flag. */
-const toNewRecord = (r: CalibrationRecord): NewRecord => ({
+export const toNewRecord = (r: CalibrationRecord): NewRecord => ({
   takenAt: r.takenAt,
   status: r.status,
   type: r.type,

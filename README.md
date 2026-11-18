@@ -80,6 +80,8 @@ Test counts and coverage are measured by CI on every push. The renderer is teste
 | `PORT` | `server/.env` | API port (default 3001) |
 | `DATABASE_PATH` | `server/.env` | SQLite file (holds accounts, profiles and test records; keep it on a persistent disk), or `:memory:` |
 | `AUTH_RATE_LIMIT_MAX`, `SESSION_DAYS` | `server/.env` | Sign-in attempts per window, and login lifetime in days |
+| `APP_URL` | `server/.env` | Public address of the web app. Used to build the links in confirmation and reset mails |
+| `RESEND_API_KEY`, `MAIL_FROM` | `server/.env` | Sends mail through Resend. Without a key, mails are printed to the server log instead |
 | `CORS_ORIGINS` | `server/.env` | Comma-separated browser origins allowed to call the API |
 | `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS` | `server/.env` | Requests per IP per window |
 | `TRUST_PROXY` | `server/.env` | Number of reverse proxies in front of the server |
@@ -101,7 +103,7 @@ Test counts and coverage are measured by CI on every push. The renderer is teste
 - The tritan shift matrix and all calibration thresholds are untuned first guesses. See `docs/VALIDATION.md`.
 - Validation uses Chrome DevTools vision-deficiency emulation, not people with CVD. It shows the test is self-consistent, not clinically accurate.
 - Results depend on the screen, brightness and room light. Stimulus colours are built to stay inside the sRGB range, but a poorly set display can still change them.
-- Accounts need the server (`VITE_API_URL`). Without it, calibration records stay in this browser only. There is no password reset, and records made as a guest are not moved into an account when you sign in.
+- Accounts need the server (`VITE_API_URL`). Without it, calibration records stay in this browser only. Password reset needs an email address on the account, so an account made without one cannot recover a lost password. Tests and the profile saved on this device as a guest are added to the account when you sign in.
 - `node:sqlite` is marked experimental by Node and prints a warning at start-up.
 - Anonymous profiles: whoever holds the edit token can change or delete the profile, and a lost token cannot be recovered.
 - Camera access needs HTTPS (or localhost). Chrome and Edge only.
@@ -115,9 +117,7 @@ Measured frame rate: **TODO: fill in** (device, browser, resolution, FPS).
 
 ## Deploy
 
-- **Web (Vercel or similar):** root directory `web/`, build command `npm run build`, output `dist`, environment variable `VITE_API_URL` set to the API URL. Add a rewrite of all paths to `/index.html` so `/calibrate` and `/live` work on refresh.
-- **API (Render, Fly or similar):** root `server/`, build `npm run build`, start `npm run start`, Node 22.13 or newer. Set `CORS_ORIGINS` to the web URL, `TRUST_PROXY=1`, and put `DATABASE_PATH` on a persistent disk. Free tiers with ephemeral disks lose profiles on restart.
-- Camera access requires HTTPS, which both hosts provide.
+Short version: the web app on Vercel, the API on a host with a **persistent disk** (Fly.io, Railway, or Render on a paid plan). Free tiers with an ephemeral disk lose every account and record when the server restarts. Step by step, with costs and a checklist: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ## Roadmap
 

@@ -23,6 +23,38 @@ export const usernameSchema = z
   .max(24, 'Use at most 24 characters.')
   .regex(/^[A-Za-z0-9_.-]+$/, 'Use letters, numbers, dots, dashes and underscores only.')
 
+export const emailSchema = z
+  .string()
+  .trim()
+  .max(254, 'That email is too long.')
+  .pipe(z.email('Enter a valid email address.'))
+
+export const registerSchema = z
+  .object({
+    username: usernameSchema,
+    password: z.string().min(8, 'Use at least 8 characters.').max(128, 'Use at most 128 characters.'),
+    email: emailSchema.optional(),
+  })
+  .strict()
+
+/** "username" may hold the username or the email address. Usernames cannot contain "@". */
+export const loginSchema = z
+  .object({
+    username: z.string().trim().min(3).max(254),
+    password: z.string().min(1).max(128),
+  })
+  .strict()
+
+export const emailBodySchema = z.object({ email: emailSchema }).strict()
+export const forgotSchema = z.object({ email: emailSchema }).strict()
+export const tokenBodySchema = z.object({ token: z.string().min(20).max(200) }).strict()
+export const resetSchema = z
+  .object({
+    token: z.string().min(20).max(200),
+    password: z.string().min(8, 'Use at least 8 characters.').max(128, 'Use at most 128 characters.'),
+  })
+  .strict()
+
 export const credentialsSchema = z
   .object({
     username: usernameSchema,

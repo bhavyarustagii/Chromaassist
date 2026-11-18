@@ -6,7 +6,11 @@ export interface UserRow {
   username: string
   passwordHash: string
   createdAt: string
+  email: string | null
+  emailVerified: boolean
 }
+
+export type EmailTokenKind = 'verify' | 'reset'
 
 export interface AccountProfile {
   type: ProfileBody['type']
@@ -32,6 +36,8 @@ interface RawUser {
   username: string
   password_hash: string
   created_at: string
+  email: string | null
+  email_verified_at: string | null
 }
 interface RawProfile {
   profile_type: ProfileBody['type'] | null
@@ -55,7 +61,16 @@ interface RawRecord {
   duration_s: number | null
 }
 
-const toUser = (r: RawUser): UserRow => ({ id: r.id, username: r.username, passwordHash: r.password_hash, createdAt: r.created_at })
+const USER_COLUMNS = 'id, username, password_hash, created_at, email, email_verified_at'
+
+const toUser = (r: RawUser): UserRow => ({
+  id: r.id,
+  username: r.username,
+  passwordHash: r.password_hash,
+  createdAt: r.created_at,
+  email: r.email,
+  emailVerified: r.email !== null && r.email_verified_at !== null,
+})
 
 const toRecord = (r: RawRecord): RecordRow => ({
   id: r.id,
@@ -77,18 +92,56 @@ export class AccountStore {
     this.db = db
   }
 
-  createUser(id: string, username: string, passwordHash: string, now: string): void {
-    this.db.prepare('INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)').run(id, username, passwordHash, now)
+  createUser(id: string, username: string, passwordHash: string, now: string, email: string | null = null): void {
+    this.db.prepare('INSERT INTO users (id, username, password_hash, created_at, email) VALUES (?, ?, ?, ?, ?)').run(id, username, passwordHash, now, email)
   }
 
   findUserByName(username: string): UserRow | undefined {
-    const r = this.db.prepare('SELECT id, username, password_hash, created_at FROM users WHERE username = ?').get(username) as RawUser | undefined
+    const r = this.db.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE username = ?`).get(username) as RawUser | undefined
     return r && toUser(r)
   }
 
   findUserById(id: string): UserRow | undefined {
-    const r = this.db.prepare('SELECT id, username, password_hash, created_at FROM users WHERE id = ?').get(id) as RawUser | undefined
+    const r = this.db.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`).get(id) as RawUser | undefined
     return r && toUser(r)
+  }
+
+  findUserByEmail(email: string): UserRow | undefined {
+    const r = this.db.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE email = ? COLLATE NOCASE`).get(email) as RawUser | undefined
+    return r && toUser(r)
+  }
+
+  /** Sets (or clears) the email. A changed address is unverified until its link is used. */
+  setEmail(userId: string, email: string | null): void {
+    this.db.prepare('UPDATE users SET email = ?, email_verified_at = NULL WHERE id = ?').run(email, userId)
+  }
+
+  markEmailVerified(userId: string, now: string): void {
+    this.db.prepare('UPDATE users SET email_verified_at = ? WHERE id = ?').run(now, userId)
+  }
+
+  setPassword(userId: string, passwordHash: string): void {
+    this.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, userId)
+  }
+
+  deleteSessionsForUser(userId: string): void {
+    this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId)
+  }
+
+  /** Replaces any earlier unused token of this kind, so only the newest link works. */
+  createEmailToken(tokenHash: string, userId: string, kind: EmailTokenKind, email: string, now: string, expiresAt: string): void {
+    this.db.prepare('DELETE FROM email_tokens WHERE user_id = ? AND kind = ?').run(userId, kind)
+    this.db
+      .prepare('INSERT INTO email_tokens (token_hash, user_id, kind, email, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(tokenHash, userId, kind, email, now, expiresAt)
+  }
+
+  /** Uses a token once. Returns who and which address it was for, or undefined when unknown, used or expired. */
+  consumeEmailToken(tokenHash: string, kind: EmailTokenKind, now: string): { userId: string; email: string } | undefined {
+    const r = this.db
+      .prepare('UPDATE email_tokens SET used_at = ? WHERE token_hash = ? AND kind = ? AND used_at IS NULL AND expires_at > ? RETURNING user_id, email')
+      .get(now, tokenHash, kind, now) as { user_id: string; email: string } | undefined
+    return r && { userId: r.user_id, email: r.email }
   }
 
   deleteUser(id: string): void {

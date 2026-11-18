@@ -7,6 +7,12 @@ describe('loadConfig', () => {
     expect(c.corsOrigins).toEqual(['https://a.example', 'https://b.example'])
     expect(c.rateLimitMax).toBe(100)
   })
+  it('reads mail settings and trims a trailing slash from APP_URL', () => {
+    const c = loadConfig({ APP_URL: 'https://chroma.example/', RESEND_API_KEY: 're_x', MAIL_FROM: 'A <a@b.co>' })
+    expect(c).toMatchObject({ appUrl: 'https://chroma.example', resendApiKey: 're_x', mailFrom: 'A <a@b.co>' })
+    expect(loadConfig({}).resendApiKey).toBeNull()
+    expect(() => loadConfig({ APP_URL: 'nope' })).toThrow(/APP_URL/)
+  })
   it('accepts :memory: as the database path', () => {
     expect(loadConfig({ DATABASE_PATH: ':memory:' }).databasePath).toBe(':memory:')
   })

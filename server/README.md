@@ -27,8 +27,13 @@ Sign in returns a session token. Send it as `Authorization: Bearer <token>`. Ses
 
 | Method | Path | Auth | Result |
 |---|---|---|---|
-| POST | `/api/auth/register` | none | `201 {token, user}` for `{username, password}` |
-| POST | `/api/auth/login` | none | `200 {token, user}` |
+| POST | `/api/auth/register` | none | `201 {token, user}` for `{username, password, email?}`. An email gets a confirmation mail |
+| POST | `/api/auth/login` | none | `200 {token, user}`. The `username` field may hold the username or the email |
+| POST | `/api/auth/verify-email` | none | `200`, body `{token}` from the mailed link (valid 24 hours, one use) |
+| POST | `/api/auth/forgot-password` | none | `200 {ok:true}` for `{email}`, the same answer whether or not the address exists. A link is mailed only for a confirmed address |
+| POST | `/api/auth/reset-password` | none | `200`, body `{token, password}` (link valid 1 hour, one use). Signs the account out everywhere |
+| PUT / DELETE | `/api/me/email` | Bearer | Add or change the email (it becomes unconfirmed and a mail is sent), or remove it |
+| POST | `/api/me/email/resend` | Bearer | New confirmation link for an unconfirmed email |
 | POST | `/api/auth/logout` | Bearer | `204` |
 | GET | `/api/auth/me` | Bearer | `200 {user}` |
 | DELETE | `/api/auth/me` | Bearer | `204`, deletes the account, its profile and records |
@@ -40,7 +45,11 @@ Sign in returns a session token. Send it as `Authorization: Bearer <token>`. Ses
 
 Usernames are 3 to 24 characters (letters, numbers, dot, dash, underscore) and are unique ignoring case. Passwords are 8 to 128 characters and are stored only as a salted scrypt hash. Sign-in and sign-up have their own rate limit (`AUTH_RATE_LIMIT_MAX` per window). A wrong username and a wrong password give the same answer. Extra error codes: `username_taken` 409, `invalid_credentials` 401, `auth_required` 401.
 
-Account limits: there is no password reset or email, so a forgotten password cannot be recovered. Session tokens are kept in the browser's localStorage, so the XSS and plain-HTTP cautions below apply to them too.
+`user` is `{id, username, email, emailVerified}`. Extra codes: `email_taken` 409, `invalid_token` 400, `no_email` 400. A mail that cannot be sent never fails the request; the answer carries `mailSent: false` and the error goes to the server log.
+
+Mail: set `RESEND_API_KEY` and `MAIL_FROM` to send through Resend over HTTPS (no SMTP ports needed). With no key the server prints each mail, including its link, to the log, which is what you want on a laptop. `APP_URL` must be the public web address, because links point there (`/verify-email?token=` and `/reset-password?token=`). Link tokens are stored only as hashes. Resend's test sender (`onboarding@resend.dev`) can only mail the account owner; verify your own domain to mail anyone.
+
+Account limits: an account with no email cannot recover a lost password. Session tokens are kept in the browser's localStorage, so the XSS and plain-HTTP cautions below apply to them too.
 
 `type`: protan, deutan, tritan, normal. `severity`: number 0 to 1. `method`: calibration or manual. Unknown fields are rejected.
 

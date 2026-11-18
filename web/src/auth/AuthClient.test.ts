@@ -2,7 +2,7 @@ import { ApiUnreachableError } from '../profile/ApiProfileRepository'
 import { fakeFetch, json } from '../test/fakes'
 import { AuthClient, AuthRequestError } from './AuthClient'
 
-const session = { token: 't0k', user: { id: 'u1', username: 'bhavya' } }
+const session = { token: 't0k', user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false } }
 
 describe('AuthClient', () => {
   it('registers and logs in, posting the credentials', async () => {
@@ -48,5 +48,63 @@ describe('AuthClient', () => {
   it('reports an unreachable server', async () => {
     const client = new AuthClient('http://api', () => Promise.reject(new TypeError('down')))
     await expect(client.login('a', 'b')).rejects.toBeInstanceOf(ApiUnreachableError)
+  })
+})
+
+describe('AuthClient email calls', () => {
+  const client = (handler: Parameters<typeof fakeFetch>[0]) => {
+    const f = fakeFetch(handler)
+    return { c: new AuthClient('http://api', f.fetchFn), calls: f.calls }
+  }
+  const withMail = { id: 'u1', username: 'bhavya', email: 'b@example.com', emailVerified: true }
+
+  it('register sends the email only when given', async () => {
+    const { c, calls } = client(() => json(201, { token: 't', user: withMail }))
+    const s = await c.register('bhavya', 'long enough pw', 'b@example.com')
+    expect(calls[0].body).toEqual({ username: 'bhavya', password: 'long enough pw', email: 'b@example.com' })
+    expect(s.user).toEqual(withMail)
+    await c.register('bhavya', 'long enough pw')
+    expect(calls[1].body).toEqual({ username: 'bhavya', password: 'long enough pw' })
+  })
+
+  it('reads a user without email fields as having no email', async () => {
+    const { c } = client(() => json(200, { user: { id: 'u1', username: 'bhavya' } }))
+    expect(await c.me('t')).toEqual({ id: 'u1', username: 'bhavya', email: null, emailVerified: false })
+  })
+
+  it('forgot, reset and verify post to the right paths', async () => {
+    const { c, calls } = client(() => json(200, { ok: true }))
+    await c.forgotPassword('b@example.com')
+    await c.resetPassword('tok', 'new password!')
+    await c.verifyEmail('tok2')
+    expect(calls.map((x) => [x.method, x.url, x.body])).toEqual([
+      ['POST', 'http://api/api/auth/forgot-password', { email: 'b@example.com' }],
+      ['POST', 'http://api/api/auth/reset-password', { token: 'tok', password: 'new password!' }],
+      ['POST', 'http://api/api/auth/verify-email', { token: 'tok2' }],
+    ])
+  })
+
+  it('reset and verify surface the server message', async () => {
+    const { c } = client(() => json(400, { error: { message: 'This link has expired.' } }))
+    await expect(c.resetPassword('t', 'pw pw pw pw')).rejects.toThrow('This link has expired.')
+    await expect(c.verifyEmail('t')).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('setEmail, removeEmail and resendVerification use the session token', async () => {
+    const { c, calls } = client((call) => {
+      if (call.method === 'DELETE') return json(204)
+      if (call.url.endsWith('/resend')) return json(200, { mailSent: false })
+      return json(200, { user: withMail, mailSent: true })
+    })
+    expect(await c.setEmail('tok', 'b@example.com')).toEqual({ user: withMail, mailSent: true })
+    await c.removeEmail('tok')
+    expect(await c.resendVerification('tok')).toBe(false)
+    expect(calls.every((x) => x.headers.Authorization === 'Bearer tok')).toBe(true)
+    expect(calls.map((x) => x.url)).toEqual(['http://api/api/me/email', 'http://api/api/me/email', 'http://api/api/me/email/resend'])
+  })
+
+  it('setEmail rejects a malformed answer and a refusal', async () => {
+    await expect(client(() => json(200, {})).c.setEmail('t', 'a@b.co')).rejects.toThrow('Unexpected answer')
+    await expect(client(() => json(409, { error: { message: 'That email is already used.' } })).c.setEmail('t', 'a@b.co')).rejects.toThrow('already used')
   })
 })

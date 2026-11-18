@@ -6,6 +6,7 @@ import type { Config } from './config.js'
 import type { Db } from './db.js'
 import { HttpError, errorBody } from './errors.js'
 import { AccountStore } from './accountStore.js'
+import { createMailer, type Mailer } from './mailer.js'
 import { createAccountRouter } from './routes/account.js'
 import { createProfilesRouter } from './routes/profiles.js'
 import { ProfileStore } from './store.js'
@@ -14,6 +15,8 @@ export interface AppDeps {
   db: Db
   config: Config
   logger?: Pick<Console, 'error'>
+  /** Defaults to Resend when RESEND_API_KEY is set, else prints emails to the log. */
+  mailer?: Mailer
 }
 
 interface BodyParserError {
@@ -40,7 +43,7 @@ const errorHandler = (logger: Pick<Console, 'error'>): ErrorRequestHandler => (e
   res.status(500).json(errorBody('internal_error', 'Something went wrong.'))
 }
 
-export function createApp({ db, config, logger = console }: AppDeps): Express {
+export function createApp({ db, config, logger = console, mailer = createMailer(config) }: AppDeps): Express {
   const app = express()
   app.disable('x-powered-by')
   if (config.trustProxy > 0) app.set('trust proxy', config.trustProxy)
@@ -72,7 +75,7 @@ export function createApp({ db, config, logger = console }: AppDeps): Express {
     res.json({ status: 'ok' })
   })
   app.use('/api/profiles', createProfilesRouter(new ProfileStore(db)))
-  app.use('/api', createAccountRouter(new AccountStore(db), config))
+  app.use('/api', createAccountRouter(new AccountStore(db), config, mailer, logger))
 
   app.use((_req, res) => {
     res.status(404).json(errorBody('not_found', 'Route not found.'))

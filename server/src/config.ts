@@ -9,6 +9,9 @@ const envSchema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
   SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  APP_URL: z.string().url().default('http://localhost:5173'),
+  MAIL_FROM: z.string().min(3).default('ChromaAssist <onboarding@resend.dev>'),
+  RESEND_API_KEY: z.string().min(1).optional(),
 })
 
 export interface Config {
@@ -20,6 +23,11 @@ export interface Config {
   trustProxy: number
   authRateLimitMax: number
   sessionDays: number
+  /** Public address of the web app, used in the links inside emails. */
+  appUrl: string
+  mailFrom: string
+  /** null means emails are printed to the server log instead of sent. */
+  resendApiKey: string | null
 }
 
 /** Reads and validates environment variables. Throws a readable error for bad values. */
@@ -39,5 +47,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustProxy: e.TRUST_PROXY,
     authRateLimitMax: e.AUTH_RATE_LIMIT_MAX,
     sessionDays: e.SESSION_DAYS,
+    appUrl: e.APP_URL.replace(/\/+$/, ''),
+    mailFrom: e.MAIL_FROM,
+    resendApiKey: e.RESEND_API_KEY ?? null,
   }
 }

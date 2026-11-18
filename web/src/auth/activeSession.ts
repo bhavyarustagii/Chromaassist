@@ -1,4 +1,4 @@
-import type { Session } from './AuthClient'
+import { parseUser, type Session } from './AuthClient'
 
 export const SESSION_STORAGE_KEY = 'chromaassist.session.v1'
 
@@ -14,8 +14,9 @@ export function loadStoredSession(storage: Storage): Session | null {
   try {
     const raw = storage.getItem(SESSION_STORAGE_KEY)
     if (!raw) return null
-    const s = JSON.parse(raw) as Partial<Session>
-    if (typeof s.token === 'string' && s.user && typeof s.user.id === 'string' && typeof s.user.username === 'string') return { token: s.token, user: s.user }
+    const s = JSON.parse(raw) as { token?: unknown; user?: unknown }
+    const user = parseUser(s.user)
+    if (typeof s.token === 'string' && user) return { token: s.token, user }
   } catch {
     /* corrupt value: treat as signed out */
   }

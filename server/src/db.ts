@@ -26,6 +26,17 @@ CREATE TABLE IF NOT EXISTS users (
   created_at         TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS email_tokens (
+  token_hash TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL CHECK (kind IN ('verify','reset')),
+  email      TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS email_tokens_user ON email_tokens(user_id, kind);
+
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
   user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -52,6 +63,14 @@ CREATE TABLE IF NOT EXISTS calibration_records (
 );
 CREATE INDEX IF NOT EXISTS records_user_time ON calibration_records(user_id, taken_at DESC);`
 
+/** Adds columns introduced after the first release, so an existing database file keeps working. */
+function migrate(db: Db): void {
+  const columns = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name)
+  if (!columns.includes('email')) db.exec('ALTER TABLE users ADD COLUMN email TEXT')
+  if (!columns.includes('email_verified_at')) db.exec('ALTER TABLE users ADD COLUMN email_verified_at TEXT')
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email COLLATE NOCASE) WHERE email IS NOT NULL')
+}
+
 /** Opens (and creates) the database. ':memory:' gives a throwaway database for tests. */
 export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
@@ -59,5 +78,6 @@ export function openDb(path: string): Db {
   if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL')
   db.exec('PRAGMA foreign_keys = ON')
   db.exec(SCHEMA)
+  migrate(db)
   return db
 }
