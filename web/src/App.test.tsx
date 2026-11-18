@@ -22,10 +22,10 @@ describe('routes', () => {
     expect(screen.getAllByRole('img').length).toBe(2)
   })
 
-  it('/calibrate renders the placeholder', () => {
+  it('/calibrate renders the instructions', () => {
     renderAt('/calibrate')
     expect(screen.getByRole('heading', { level: 1, name: 'Calibrate' })).toBeInTheDocument()
-    expect(screen.getByText(/not built yet/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start the test' })).toBeInTheDocument()
   })
 
   it('/live renders controls and status bar', () => {

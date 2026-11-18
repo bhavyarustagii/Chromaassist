@@ -8,6 +8,7 @@ import { shaderParams } from '../core/Recolourer'
 import { TYPE_LABELS } from '../core/labels'
 import { toggleOriginal } from '../core/splitToggle'
 import { useCamera } from '../hooks/useCamera'
+import { useStoredProfile } from '../hooks/useProfile'
 import { isWebGLSupported, type RenderUniforms } from '../render/VideoRenderer'
 
 export default function LivePage() {
@@ -24,6 +25,14 @@ export default function LivePage() {
     simulateView: false,
   })
   const previousSplit = useRef(0.5)
+  const { profile: stored } = useStoredProfile()
+  const [appliedProfile, setAppliedProfile] = useState<string | null>(null)
+
+  // When a saved profile arrives, use it once as the starting type and severity.
+  if (stored && appliedProfile !== stored.savedAt) {
+    setAppliedProfile(stored.savedAt)
+    setControls((c) => ({ ...c, type: stored.type, severity: stored.severity }))
+  }
 
   const uniforms = useMemo<RenderUniforms>(() => {
     const p = shaderParams({ type: controls.type, severity: controls.severity, strength: controls.strength })
@@ -51,6 +60,7 @@ export default function LivePage() {
     controls.type === 'normal'
       ? 'Normal (no change)'
       : `${TYPE_LABELS[controls.type].split(' ')[0]}, severity ${controls.severity.toFixed(2)}, strength ${controls.strength.toFixed(2)}`
+  const profileSource = stored ? (stored.method === 'calibration' ? ' (from calibration)' : ' (saved)') : ' (set by hand)'
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-8 pt-8">
@@ -88,7 +98,7 @@ export default function LivePage() {
               </div>
             )}
           </div>
-          <StatusBar state={camera.state} fps={fps} profile={profileLabel} />
+          <StatusBar state={camera.state} fps={fps} profile={profileLabel + profileSource} />
         </div>
 
         <aside aria-label="Controls" className="col-span-12 space-y-4 lg:col-span-4">
