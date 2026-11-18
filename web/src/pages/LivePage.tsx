@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { WebcamSource } from '../camera/CameraSource'
+import ControlsPanel, { type ControlsState } from '../components/ControlsPanel'
+import { shaderParams } from '../core/Recolourer'
+import { toggleOriginal } from '../core/splitToggle'
 import { useCamera } from '../hooks/useCamera'
-import { isWebGLSupported, VideoRenderer } from '../render/VideoRenderer'
+import { isWebGLSupported, VideoRenderer, type RenderUniforms } from '../render/VideoRenderer'
 
-function Stage({ stream, mirror, onFps }: { stream: MediaStream | null; mirror: boolean; onFps: (v: number) => void }) {
+function Stage({ stream, mirror, uniforms, onFps }: { stream: MediaStream | null; mirror: boolean; uniforms: RenderUniforms; onFps: (v: number) => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const rendererRef = useRef<VideoRenderer | null>(null)
@@ -28,6 +31,10 @@ function Stage({ stream, mirror, onFps }: { stream: MediaStream | null; mirror: 
   }, [mirror])
 
   useEffect(() => {
+    rendererRef.current?.setUniforms(uniforms)
+  }, [uniforms])
+
+  useEffect(() => {
     const video = videoRef.current
     if (!video) return
     video.srcObject = stream
@@ -49,6 +56,34 @@ export default function LivePage() {
   const [mirror, setMirror] = useState(true)
   const [fps, setFps] = useState(0)
   const [webgl] = useState(() => isWebGLSupported())
+  const [controls, setControls] = useState<ControlsState>({
+    type: 'deutan',
+    severity: 0.7,
+    strength: 1,
+    split: 0.5,
+    simulateView: false,
+  })
+  const previousSplit = useRef(0.5)
+
+  const uniforms = useMemo<RenderUniforms>(() => {
+    const p = shaderParams({ type: controls.type, severity: controls.severity, strength: controls.strength })
+    return { ...p, split: controls.split, simulateView: controls.simulateView }
+  }, [controls])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'o' || e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target
+      if (t instanceof HTMLInputElement && t.type === 'text') return
+      setControls((c) => {
+        const next = toggleOriginal({ split: c.split, previous: previousSplit.current })
+        previousSplit.current = next.previous
+        return { ...c, split: next.split }
+      })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const streaming = camera.state === 'streaming'
 
@@ -60,7 +95,7 @@ export default function LivePage() {
       </p>
 
       {webgl ? (
-        <Stage stream={camera.stream} mirror={mirror} onFps={setFps} />
+        <Stage stream={camera.stream} mirror={mirror} uniforms={uniforms} onFps={setFps} />
       ) : (
         <p role="alert" className="rounded-lg border border-red-400 p-3">
           WebGL is not available in this browser. Try current Chrome or Edge with hardware acceleration on.
@@ -109,6 +144,8 @@ export default function LivePage() {
           {streaming ? `${fps.toFixed(0)} FPS` : '-- FPS'}
         </span>
       </div>
+
+      <ControlsPanel value={controls} onChange={setControls} />
 
       <p role="status" aria-live="polite" className="text-sm">
         {camera.message}

@@ -1,9 +1,23 @@
+import { IDENTITY, type Mat3 } from '../core/Recolourer'
 import { FpsMeter } from './FpsMeter'
 import { backingSize, containScale } from './geometry'
 import { FRAGMENT_SRC, VERTEX_SRC } from './shaders'
 
-/** Row-major 3x3 identity. */
-export const IDENTITY_3X3: readonly number[] = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+export interface RenderUniforms {
+  sim: Mat3
+  shift: Mat3
+  strength: number
+  /** 0..1 across the displayed video: left of it ORIGINAL, right CORRECTED. */
+  split: number
+  simulateView: boolean
+}
+
+export const DEFAULT_UNIFORMS: RenderUniforms = { sim: IDENTITY, shift: IDENTITY, strength: 0, split: 0, simulateView: false }
+
+/** GLSL mat3 is column-major: transpose a row-major matrix. */
+export function toColumnMajor(m: Mat3): number[] {
+  return [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]
+}
 
 interface GlResources {
   program: WebGLProgram
@@ -11,7 +25,11 @@ interface GlResources {
   buffer: WebGLBuffer
   uScale: WebGLUniformLocation | null
   uMirror: WebGLUniformLocation | null
-  uMatrix: WebGLUniformLocation | null
+  uSim: WebGLUniformLocation | null
+  uShift: WebGLUniformLocation | null
+  uStrength: WebGLUniformLocation | null
+  uSplit: WebGLUniformLocation | null
+  uSimulateView: WebGLUniformLocation | null
 }
 
 export function isWebGLSupported(): boolean {
@@ -34,7 +52,7 @@ export class VideoRenderer {
   private rafId = 0
   private vfcId = 0
   private mirror = true
-  private matrix: readonly number[] = IDENTITY_3X3
+  private uniforms: RenderUniforms = DEFAULT_UNIFORMS
   private observer: ResizeObserver | null = null
 
   constructor(canvas: HTMLCanvasElement, video: HTMLVideoElement) {
@@ -54,10 +72,8 @@ export class VideoRenderer {
     this.draw()
   }
 
-  /** Row-major 3x3 matrix applied in linear RGB. */
-  setMatrix(rowMajor: readonly number[]): void {
-    if (rowMajor.length !== 9) throw new Error('matrix must have 9 entries')
-    this.matrix = rowMajor
+  setUniforms(uniforms: RenderUniforms): void {
+    this.uniforms = uniforms
     this.draw()
   }
 
@@ -126,7 +142,11 @@ export class VideoRenderer {
       buffer,
       uScale: gl.getUniformLocation(program, 'uScale'),
       uMirror: gl.getUniformLocation(program, 'uMirror'),
-      uMatrix: gl.getUniformLocation(program, 'uMatrix'),
+      uSim: gl.getUniformLocation(program, 'uSim'),
+      uShift: gl.getUniformLocation(program, 'uShift'),
+      uStrength: gl.getUniformLocation(program, 'uStrength'),
+      uSplit: gl.getUniformLocation(program, 'uSplit'),
+      uSimulateView: gl.getUniformLocation(program, 'uSimulateView'),
     }
   }
 
@@ -199,9 +219,12 @@ export class VideoRenderer {
     const [sx, sy] = containScale(video.videoWidth, video.videoHeight, w, h)
     gl.uniform2f(res.uScale, sx, sy)
     gl.uniform1f(res.uMirror, this.mirror ? 1 : 0)
-    // GLSL mat3 is column-major: transpose our row-major input.
-    const m = this.matrix
-    gl.uniformMatrix3fv(res.uMatrix, false, [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]])
+    const u = this.uniforms
+    gl.uniformMatrix3fv(res.uSim, false, toColumnMajor(u.sim))
+    gl.uniformMatrix3fv(res.uShift, false, toColumnMajor(u.shift))
+    gl.uniform1f(res.uStrength, u.strength)
+    gl.uniform1f(res.uSplit, u.split)
+    gl.uniform1i(res.uSimulateView, u.simulateView ? 1 : 0)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     return true
   }

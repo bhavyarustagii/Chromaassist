@@ -3,14 +3,19 @@ attribute vec2 aPos;
 uniform vec2 uScale;
 uniform float uMirror;
 varying vec2 vUv;
+varying float vScreenX; // 0..1 across the displayed video, NOT mirrored
 void main() {
   vec2 uv = vec2(aPos.x * 0.5 + 0.5, 0.5 - aPos.y * 0.5);
+  vScreenX = uv.x;
   if (uMirror > 0.5) uv.x = 1.0 - uv.x;
   vUv = uv;
   gl_Position = vec4(aPos * uScale, 0.0, 1.0);
 }`
 
-// Video textures are sRGB-encoded, so: decode -> 3x3 matrix in linear light -> encode.
+// Video textures are sRGB-encoded: decode -> linear-light maths -> encode.
+// Left of uSplit = ORIGINAL, right = CORRECTED. With uSimulateView both sides are
+// then passed through the simulation matrix (what a CVD viewer would see).
+// Keep in sync with applyToRgb() in core/Recolourer.ts.
 export const FRAGMENT_SRC = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -18,8 +23,13 @@ precision highp float;
 precision mediump float;
 #endif
 uniform sampler2D uTex;
-uniform mat3 uMatrix;
+uniform mat3 uSim;
+uniform mat3 uShift;
+uniform float uStrength;
+uniform float uSplit;
+uniform bool uSimulateView;
 varying vec2 vUv;
+varying float vScreenX;
 
 vec3 toLinear(vec3 c) {
   return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
@@ -29,6 +39,14 @@ vec3 toSrgb(vec3 c) {
 }
 void main() {
   vec3 lin = toLinear(texture2D(uTex, vUv).rgb);
-  lin = clamp(uMatrix * lin, 0.0, 1.0);
-  gl_FragColor = vec4(toSrgb(lin), 1.0);
+  vec3 outLin = lin;
+  if (vScreenX >= uSplit) {
+    vec3 lost = lin - uSim * lin;
+    outLin = clamp(lin + uStrength * (uShift * lost), 0.0, 1.0);
+  }
+  if (uSimulateView) outLin = clamp(uSim * outLin, 0.0, 1.0);
+  vec3 color = toSrgb(outLin);
+  // thin divider so the split position is visible
+  if (uSplit > 0.002 && uSplit < 0.998 && abs(vScreenX - uSplit) < 0.0015) color = vec3(1.0);
+  gl_FragColor = vec4(color, 1.0);
 }`
