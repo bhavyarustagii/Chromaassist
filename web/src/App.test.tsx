@@ -34,6 +34,8 @@ describe('routes', () => {
     expect(screen.getByLabelText('Deficiency type')).toBeInTheDocument()
     expect(screen.getByText('Frame rate')).toBeInTheDocument()
     expect(screen.getByText('Profile')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Colour naming' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Speak colour names' })).toBeInTheDocument()
   })
 
   it('marks the current nav link and offers a skip link', () => {

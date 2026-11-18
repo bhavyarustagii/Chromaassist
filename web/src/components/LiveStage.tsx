@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import { VideoRenderer, type RenderUniforms } from '../render/VideoRenderer'
 
 interface Props {
@@ -6,11 +6,11 @@ interface Props {
   mirror: boolean
   uniforms: RenderUniforms
   onFps: (v: number) => void
+  videoRef: RefObject<HTMLVideoElement | null>
 }
 
-export default function LiveStage({ stream, mirror, uniforms, onFps }: Props) {
+export default function LiveStage({ stream, mirror, uniforms, onFps, videoRef }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const videoRef = useRef<HTMLVideoElement>(null)
   const rendererRef = useRef<VideoRenderer | null>(null)
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export default function LiveStage({ stream, mirror, uniforms, onFps }: Props) {
       renderer.dispose()
       rendererRef.current = null
     }
-  }, [onFps])
+  }, [onFps, videoRef])
 
   useEffect(() => {
     rendererRef.current?.setMirror(mirror)
@@ -41,7 +41,7 @@ export default function LiveStage({ stream, mirror, uniforms, onFps }: Props) {
     if (!video) return
     video.srcObject = stream
     if (stream) void video.play().catch(() => undefined)
-  }, [stream])
+  }, [stream, videoRef])
 
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-3xl bg-black">

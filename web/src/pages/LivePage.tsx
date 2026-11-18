@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { WebcamSource } from '../camera/CameraSource'
+import ColourNamePanel from '../components/ColourNamePanel'
 import ControlsPanel, { type ControlsState } from '../components/ControlsPanel'
 import GlassPanel from '../components/GlassPanel'
 import LiveStage from '../components/LiveStage'
+import Reticle from '../components/Reticle'
 import StatusBar from '../components/StatusBar'
 import { shaderParams } from '../core/Recolourer'
 import { TYPE_LABELS } from '../core/labels'
 import { toggleOriginal } from '../core/splitToggle'
 import { useCamera } from '../hooks/useCamera'
+import { useColourNaming } from '../hooks/useColourNaming'
 import { useStoredProfile } from '../hooks/useProfile'
+import type { Point } from '../render/reticle'
 import { isWebGLSupported, type RenderUniforms } from '../render/VideoRenderer'
+import { SpeechAnnouncer, SpeechSynthesisOutput } from '../speech/SpeechOutput'
 
 export default function LivePage() {
   const source = useMemo(() => new WebcamSource(), [])
@@ -25,6 +30,14 @@ export default function LivePage() {
     simulateView: false,
   })
   const previousSplit = useRef(0.5)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [reticle, setReticle] = useState<Point>({ x: 0.5, y: 0.5 })
+  const [namingOn, setNamingOn] = useState(true)
+  const [speechOn, setSpeechOn] = useState(false)
+  const [muted, setMuted] = useState(false)
+  const speech = useMemo(() => new SpeechSynthesisOutput(), [])
+  const announcer = useMemo(() => new SpeechAnnouncer(speech), [speech])
   const { profile: stored } = useStoredProfile()
   const [appliedProfile, setAppliedProfile] = useState<string | null>(null)
 
@@ -55,6 +68,21 @@ export default function LivePage() {
   }, [])
 
   const streaming = camera.state === 'streaming'
+  const reading = useColourNaming({ enabled: namingOn && streaming, videoRef, containerRef: stageRef, reticle, mirror, announcer, speechOn })
+
+  const changeSpeech = (on: boolean) => {
+    if (on) {
+      speech.unlock() // runs inside the click, which browsers require before speaking
+      announcer.reset()
+    } else {
+      speech.cancel()
+    }
+    setSpeechOn(on)
+  }
+  const changeMuted = (m: boolean) => {
+    speech.setMuted(m)
+    setMuted(m)
+  }
   const isFailure = camera.state === 'denied' || camera.state === 'no-camera' || camera.state === 'error'
   const profileLabel =
     controls.type === 'normal'
@@ -71,13 +99,24 @@ export default function LivePage() {
 
       <div className="mt-6 grid grid-cols-12 gap-6">
         <div className="col-span-12 space-y-4 lg:col-span-8">
-          <div className="relative">
+          <div className="relative" ref={stageRef}>
             {webgl ? (
-              <LiveStage stream={camera.stream} mirror={mirror} uniforms={uniforms} onFps={setFps} />
+              <LiveStage stream={camera.stream} mirror={mirror} uniforms={uniforms} onFps={setFps} videoRef={videoRef} />
             ) : (
               <p role="alert" className="glass p-6">
                 WebGL is not available in this browser. Use current Chrome or Edge with hardware acceleration turned on.
               </p>
+            )}
+            {webgl && streaming && namingOn && (
+              <Reticle
+                containerRef={stageRef}
+                position={reticle}
+                onChange={setReticle}
+                getVideoSize={() => {
+                  const v = videoRef.current
+                  return v && v.videoWidth > 0 ? { w: v.videoWidth, h: v.videoHeight } : null
+                }}
+              />
             )}
             {webgl && !streaming && (
               <div className="absolute inset-0 grid place-items-center p-4">
@@ -128,6 +167,17 @@ export default function LivePage() {
               )}
             </div>
           </GlassPanel>
+          <ColourNamePanel
+            reading={reading}
+            namingOn={namingOn}
+            onNamingChange={setNamingOn}
+            speechSupported={speech.supported}
+            speechOn={speechOn}
+            onSpeechChange={changeSpeech}
+            muted={muted}
+            onMutedChange={changeMuted}
+            streaming={streaming}
+          />
           <ControlsPanel value={controls} onChange={setControls} />
         </aside>
       </div>
