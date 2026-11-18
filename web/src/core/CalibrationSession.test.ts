@@ -77,10 +77,10 @@ describe('staircase convergence with a simulated observer', () => {
   })
 
   it('recovers different thresholds on different axes and classifies a deutan-like observer', () => {
-    const lo = CALIBRATION_CONFIG.normalThreshold
+    const N = CALIBRATION_CONFIG.normalThreshold
     let deutan = 0
     for (let seed = 1; seed <= 20; seed++) {
-      const r = runObserver({ L: lo, M: CALIBRATION_CONFIG.maxThreshold * 2, S: lo }, seed).result()!
+      const r = runObserver({ L: N.L, M: CALIBRATION_CONFIG.maxThreshold.M * 2, S: N.S }, seed).result()!
       if (r.status === 'ok' && r.type === 'deutan') deutan++
     }
     expect(deutan).toBeGreaterThanOrEqual(18)
@@ -89,8 +89,8 @@ describe('staircase convergence with a simulated observer', () => {
   it('classifies a normal-like observer as normal most of the time', () => {
     let normal = 0
     for (let seed = 1; seed <= 20; seed++) {
-      const lo = CALIBRATION_CONFIG.normalThreshold
-      const r = runObserver({ L: lo, M: lo, S: lo }, seed).result()!
+      const N = CALIBRATION_CONFIG.normalThreshold
+      const r = runObserver({ L: N.L, M: N.M, S: N.S }, seed).result()!
       if (r.status === 'ok' && r.type === 'normal') normal++
     }
     // Staircase noise (~+-25%) can push a true-normal observer slightly above the cut-off sometimes.

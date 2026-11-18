@@ -28,8 +28,8 @@ Also record: screen, browser version, brightness, room lighting, date.
 
 | Constant | What it does | How to tune |
 |---|---|---|
-| `normalThreshold` | Threshold at or below which an axis counts as normal (severity 0). | Run "No emulation" 5 times. Set it near the typical threshold you measure on all three axes. |
-| `maxThreshold` | Threshold at which severity reaches 1. | Run the three deficiency modes. Set it so the affected axis reaches about 1 while the unaffected axes stay near 0. A Machado-model check suggests the blind axis is only roughly 2 to 3 times less visible than normal, so expect a few times `normalThreshold`, not the ceiling. |
+| `normalThreshold` (per axis L, M, S) | Threshold at or below which an axis counts as normal (severity 0). S starts higher than L and M because healthy eyes are less sensitive on the blue axis. | Run "No emulation" and real normal-vision testers several times. Set each axis near the typical threshold you measure on that axis. |
+| `maxThreshold` (per axis) | Threshold at which severity reaches 1. | Run the three deficiency modes. Set it so the affected axis reaches about 1 while the unaffected axes stay near 0. A Machado-model check suggests the blind axis is only roughly 2 to 3 times less visible than normal, so expect a few times `normalThreshold`, not the ceiling. |
 | `normalSeverityCutoff` | If the worst axis severity is below this, report normal. | Raise it if "No emulation" is sometimes reported as a deficiency. Lower it if mild cases are missed. |
 | `tritanMargin` | How far S must beat both L and M to be called tritan. | Raise it if protan or deutan runs are sometimes called tritan. |
 | `startDelta`, `maxDelta` | Where the staircase starts and its ceiling. | Raise `startDelta` if the first trials are too hard to see. Keep `maxDelta` at 0.4 or lower: larger M changes leave the sRGB gamut. |
@@ -43,3 +43,11 @@ The current values are untuned first guesses.
 - Emulations are colour filters applied by the browser, not real eyes.
 - The simulated observer in the unit tests checks the staircase maths only. It says nothing about human accuracy.
 - Severity is relative to this screen and these constants. It is not a clinical measure.
+
+## Normal-vision runs (fill this in)
+
+A normal-vision tester was reported as mild tritan with a single shared baseline. Record the L / M / S thresholds of every normal-vision run here, with the screen and brightness, then set `normalThreshold` per axis from them. The S values currently in the config are a provisional 2x guess.
+
+| Tester | Screen / brightness | Run | L | M | S | Reported type |
+|---|---|---|---|---|---|---|
+|  |  |  |  |  |  |  |

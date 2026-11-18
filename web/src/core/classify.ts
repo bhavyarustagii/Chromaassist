@@ -15,16 +15,17 @@ export type CalibrationOutcome =
 
 export const INCONCLUSIVE_MESSAGE = 'Inconclusive: check display'
 
-export function thresholdToSeverity(threshold: number, config: CalibrationConfig = CALIBRATION_CONFIG): number {
-  const s = (threshold - config.normalThreshold) / (config.maxThreshold - config.normalThreshold)
+export function thresholdToSeverity(threshold: number, axis: Axis, config: CalibrationConfig = CALIBRATION_CONFIG): number {
+  const lo = config.normalThreshold[axis]
+  const s = (threshold - lo) / (config.maxThreshold[axis] - lo)
   return s < 0 ? 0 : s > 1 ? 1 : s
 }
 
 export function classifyThresholds(thresholds: Record<Axis, number>, config: CalibrationConfig = CALIBRATION_CONFIG): CalibrationOutcome {
   const axes: AxisResults = {
-    L: { threshold: thresholds.L, severity: thresholdToSeverity(thresholds.L, config) },
-    M: { threshold: thresholds.M, severity: thresholdToSeverity(thresholds.M, config) },
-    S: { threshold: thresholds.S, severity: thresholdToSeverity(thresholds.S, config) },
+    L: { threshold: thresholds.L, severity: thresholdToSeverity(thresholds.L, 'L', config) },
+    M: { threshold: thresholds.M, severity: thresholdToSeverity(thresholds.M, 'M', config) },
+    S: { threshold: thresholds.S, severity: thresholdToSeverity(thresholds.S, 'S', config) },
   }
   const { L, M, S } = { L: axes.L.severity, M: axes.M.severity, S: axes.S.severity }
 
