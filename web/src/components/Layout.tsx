@@ -6,6 +6,7 @@ const LINKS = [
   { to: '/calibrate', label: 'Calibrate', end: false },
   { to: '/live', label: 'Live view', end: false },
   { to: '/records', label: 'Recorded data', end: false },
+  { to: '/architecture', label: 'How it works', end: false },
 ]
 
 export default function Layout() {

@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router'
 import Layout from './components/Layout'
+import ArchitecturePage from './pages/ArchitecturePage'
 import AdminPage from './pages/AdminPage'
 import AccountPage from './pages/AccountPage'
 import CalibratePage from './pages/CalibratePage'
@@ -18,6 +19,7 @@ export default function App() {
         <Route path="records" element={<RecordsPage />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="admin" element={<AdminPage />} />
+        <Route path="architecture" element={<ArchitecturePage />} />
         <Route path="verify-email" element={<VerifyEmailPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="*" element={<Home />} />

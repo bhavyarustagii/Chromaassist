@@ -22,6 +22,7 @@ Roughly 1 in 12 men and 1 in 200 women have some form of CVD. Everyday tasks suc
 - **Lighting controls**: brightness (in stops), contrast and an auto-brightness mode, applied to the picture and to the colour names, so a dim room is easier to work in. The camera itself is never changed.
 - **Colour naming**: point the reticle at something and the app names the colour (12 names) and can speak it.
 - **Profiles**: stored on the device by default, and optionally on the API as an anonymous profile with an edit token.
+- **How it works page** (`/architecture`): a clickable, playable diagram of the three data flows (live recolouring, calibration, saving and accounts). A packet moves step by step; the live example colours a real pixel using the app's own functions.
 - **Privacy**: video frames are processed in the browser and never uploaded. Only `{type, severity, method}` is ever sent, and only if the API is configured.
 
 ## Architecture
