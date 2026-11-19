@@ -49,12 +49,12 @@ describe('ArchitecturePage', () => {
   it('plays forward on a timer and pauses', () => {
     vi.useFakeTimers()
     mount()
-    fireEvent.click(screen.getByRole('button', { name: 'Play', exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
     const title = () => within(detail()).getByRole('heading', { level: 2 }).textContent
     act(() => { vi.advanceTimersByTime(3400 * 2 + 200) })
     const moved = title()
     expect(moved).not.toBe(live.steps[0].title)
-    fireEvent.click(screen.getByRole('button', { name: 'Pause', exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
     act(() => { vi.advanceTimersByTime(10000) })
     expect(title()).toBe(moved)
   })
@@ -64,9 +64,9 @@ describe('ArchitecturePage', () => {
     mount()
     fireEvent.change(screen.getByLabelText('Speed'), { target: { value: '2' } })
     goto(live.steps.length - 1)
-    fireEvent.click(screen.getByRole('button', { name: 'Play', exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
     act(() => { vi.advanceTimersByTime(1700 * 3) })
-    expect(screen.getByRole('button', { name: 'Play', exact: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
   })
 
   it('shows the packet at rest when reduced motion is on', () => {

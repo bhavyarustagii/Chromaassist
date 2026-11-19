@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { adjustLinear } from '../core/lighting'
@@ -8,6 +9,7 @@ import { advance, INITIAL_PLAYER, playerReducer, travelProgress, TRAVEL_SHARE } 
 import { hexOf, rgbOfHex, stageFor, tracePixel } from './pixelTrace'
 import { runStaircaseDemo } from './staircaseDemo'
 
+// Vitest runs from the web folder, so the repo root is one level up.
 const root = resolve(process.cwd(), '..')
 const deutan: CvdProfile = { type: 'deutan', severity: 1, strength: 1 }
 
