@@ -114,7 +114,14 @@ Test counts and coverage are measured by CI on every push. The renderer is teste
 
 How the calibration was checked against DevTools emulation, with the results table and the constants that were tuned: [`docs/VALIDATION.md`](docs/VALIDATION.md).
 
-Measured frame rate: **TODO: fill in** (device, browser, resolution, FPS).
+Measured frame rate (the FPS the app shows counts real video frames; each device was measured on the Live view):
+
+| Device | Browser | Camera | App FPS | Notes |
+|---|---|---|---|---|
+| MacBook Air, Apple M1 | **[FILL: browser and version]** | **[FILL: resolution]** | 30 | Steady at the camera's 30 FPS maximum. **[FILL: lowest value seen]** |
+| Windows laptop **[FILL: model, CPU, GL_RENDERER]**, Windows 11 (build 26200) | Chrome 157.0.8103.79, WebGL hardware accelerated | 1280x720 and 640x480 | 9.8 | Camera-limited: the same camera alone, with no app code, also delivers 9.8 FPS at both sizes |
+
+The app keeps up with every frame the camera delivers. A frame rate at the camera's own limit says nothing about spare capacity, so a figure for the app's processing time per frame would still be worth adding.
 
 ## Deploy
 
