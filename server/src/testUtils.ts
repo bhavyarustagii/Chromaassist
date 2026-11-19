@@ -15,6 +15,7 @@ export const testConfig = (overrides: Partial<Config> = {}): Config => ({
   appUrl: 'http://localhost:5173',
   mailFrom: 'ChromaAssist <test@example.com>',
   resendApiKey: null,
+  adminUsernames: [],
   ...overrides,
 })
 

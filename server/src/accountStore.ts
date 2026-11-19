@@ -84,6 +84,20 @@ const toRecord = (r: RawRecord): RecordRow => ({
   durationSec: r.duration_s,
 })
 
+export interface AdminUserRow {
+  id: string
+  username: string
+  createdAt: string
+  profile: { type: ProfileBody['type']; severity: number; method: ProfileBody['method'] } | null
+  recordCount: number
+  lastTestAt: string | null
+}
+
+export interface AdminRecordRow extends RecordRow {
+  userId: string
+  username: string
+}
+
 /** Users, login sessions, the account profile and calibration records. All SQL uses bound parameters. */
 export class AccountStore {
   private readonly db: Db
@@ -221,5 +235,41 @@ export class AccountStore {
 
   clearRecords(userId: string): void {
     this.db.prepare('DELETE FROM calibration_records WHERE user_id = ?').run(userId)
+  }
+
+  /** Every account with its profile and test count. No emails or password data. */
+  listUsersForAdmin(): AdminUserRow[] {
+    const rows = this.db
+      .prepare(
+        `SELECT u.id, u.username, u.created_at, u.profile_type, u.profile_severity, u.profile_method,
+                COUNT(r.id) AS n, MAX(r.taken_at) AS last_at
+           FROM users u LEFT JOIN calibration_records r ON r.user_id = u.id
+          GROUP BY u.id ORDER BY u.username COLLATE NOCASE`,
+      )
+      .all() as unknown as (Pick<RawUser, 'id' | 'username' | 'created_at'> & RawProfile & { n: number; last_at: string | null })[]
+    return rows.map((r) => ({
+      id: r.id,
+      username: r.username,
+      createdAt: r.created_at,
+      profile:
+        r.profile_type && r.profile_severity !== null && r.profile_method
+          ? { type: r.profile_type, severity: r.profile_severity, method: r.profile_method }
+          : null,
+      recordCount: Number(r.n),
+      lastTestAt: r.last_at,
+    }))
+  }
+
+  /** Test records from all accounts (or one), newest first. */
+  listRecordsForAdmin(userId?: string, limit = 5000): AdminRecordRow[] {
+    const where = userId ? 'WHERE r.user_id = ?' : ''
+    const args = userId ? [userId, limit] : [limit]
+    const rows = this.db
+      .prepare(
+        `SELECT r.*, u.username AS username FROM calibration_records r JOIN users u ON u.id = r.user_id
+          ${where} ORDER BY r.taken_at DESC, r.rowid DESC LIMIT ?`,
+      )
+      .all(...args) as unknown as (RawRecord & { user_id: string; username: string })[]
+    return rows.map((r) => ({ ...toRecord(r), userId: r.user_id, username: r.username }))
   }
 }

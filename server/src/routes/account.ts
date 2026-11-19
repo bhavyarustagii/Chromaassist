@@ -20,11 +20,13 @@ declare module 'express-serve-static-core' {
   }
 }
 
-const publicUser = (u: UserRow) => ({ id: u.id, username: u.username, createdAt: u.createdAt, email: u.email, emailVerified: u.emailVerified })
 
 /** Accounts, login sessions, the account profile and calibration records. */
 export function createAccountRouter(store: AccountStore, config: Config, mailer: Mailer, logger: Pick<Console, 'error'> = console): Router {
   const router = Router()
+
+  const isAdmin = (u: UserRow): boolean => config.adminUsernames.includes(u.username.toLowerCase())
+  const publicUser = (u: UserRow) => ({ id: u.id, username: u.username, createdAt: u.createdAt, email: u.email, emailVerified: u.emailVerified, isAdmin: isAdmin(u) })
 
   const authLimiter = rateLimit({
     windowMs: config.rateLimitWindowMs,
@@ -46,6 +48,12 @@ export function createAccountRouter(store: AccountStore, config: Config, mailer:
     if (!user) throw new HttpError(401, 'auth_required', 'Your session has ended. Sign in again.')
     req.user = user
     req.sessionTokenHash = tokenHash
+    next()
+  }
+
+  /** Runs after requireUser. The role comes from the server's ADMIN_USERNAMES list, never from the client. */
+  const requireAdmin: RequestHandler = (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.user || !isAdmin(req.user)) throw new HttpError(403, 'admin_only', 'This page is for administrators.')
     next()
   }
 
@@ -208,6 +216,17 @@ export function createAccountRouter(store: AccountStore, config: Config, mailer:
   router.delete('/records', requireUser, (req, res) => {
     store.clearRecords((req.user as UserRow).id)
     res.status(204).end()
+  })
+
+  // Read-only on purpose: an admin can look at and export the data but cannot change or delete it.
+  router.get('/admin/users', requireUser, requireAdmin, (_req, res) => {
+    res.json({ users: store.listUsersForAdmin() })
+  })
+
+  router.get('/admin/records', requireUser, requireAdmin, (req, res) => {
+    const raw = req.query.userId
+    const userId = raw === undefined ? undefined : parse(idSchema, raw, 'user id')
+    res.json({ records: store.listRecordsForAdmin(userId) })
   })
 
   return router

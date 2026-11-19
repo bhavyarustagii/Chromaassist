@@ -6,6 +6,8 @@ export interface AuthUser {
   /** The address on the account, or null when none was added. */
   email: string | null
   emailVerified: boolean
+  /** True when the server lists this account as an administrator. The server enforces it; this only shows the page. */
+  isAdmin: boolean
 }
 
 export interface Session {
@@ -29,7 +31,7 @@ export function parseUser(v: unknown): AuthUser | null {
   const u = v as Record<string, unknown>
   if (typeof u.id !== 'string' || typeof u.username !== 'string') return null
   const email = typeof u.email === 'string' ? u.email : null
-  return { id: u.id, username: u.username, email, emailVerified: email !== null && u.emailVerified === true }
+  return { id: u.id, username: u.username, email, emailVerified: email !== null && u.emailVerified === true, isAdmin: u.isAdmin === true }
 }
 
 function parseSession(v: unknown): Session | null {

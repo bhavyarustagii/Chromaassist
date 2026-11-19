@@ -21,6 +21,9 @@ export default function Layout() {
               {l.label}
             </NavLink>
           ))}
+          {auth.status === 'signedIn' && auth.user?.isAdmin && (
+            <NavLink to="/admin" className="navlink">Admin</NavLink>
+          )}
           <NavLink to="/account" className="navlink">
             {auth.status === 'signedIn' && auth.user ? `Signed in: ${auth.user.username}` : 'Sign in'}
           </NavLink>

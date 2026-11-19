@@ -80,6 +80,7 @@ Test counts and coverage are measured by CI on every push. The renderer is teste
 | `PORT` | `server/.env` | API port (default 3001) |
 | `DATABASE_PATH` | `server/.env` | SQLite file (holds accounts, profiles and test records; keep it on a persistent disk), or `:memory:` |
 | `AUTH_RATE_LIMIT_MAX`, `SESSION_DAYS` | `server/.env` | Sign-in attempts per window, and login lifetime in days |
+| `ADMIN_USERNAMES` | `server/.env` | Comma-separated usernames that get the read-only **Admin** page (all accounts and tests, CSV export) |
 | `APP_URL` | `server/.env` | Public address of the web app. Used to build the links in confirmation and reset mails |
 | `RESEND_API_KEY`, `MAIL_FROM` | `server/.env` | Sends mail through Resend. Without a key, mails are printed to the server log instead |
 | `CORS_ORIGINS` | `server/.env` | Comma-separated browser origins allowed to call the API |

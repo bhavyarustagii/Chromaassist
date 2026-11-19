@@ -5,7 +5,7 @@ import { getProfileRepository } from './getProfileRepository'
 import { FallbackProfileRepository } from './FallbackProfileRepository'
 import { LocalStorageProfileRepository } from './ProfileRepository'
 
-const session = { token: 'tok', user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false } }
+const session = { token: 'tok', user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false, isAdmin: false } }
 
 afterEach(() => {
   vi.unstubAllEnvs()

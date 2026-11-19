@@ -45,7 +45,17 @@ Sign in returns a session token. Send it as `Authorization: Bearer <token>`. Ses
 
 Usernames are 3 to 24 characters (letters, numbers, dot, dash, underscore) and are unique ignoring case. Passwords are 8 to 128 characters and are stored only as a salted scrypt hash. Sign-in and sign-up have their own rate limit (`AUTH_RATE_LIMIT_MAX` per window). A wrong username and a wrong password give the same answer. Extra error codes: `username_taken` 409, `invalid_credentials` 401, `auth_required` 401.
 
-`user` is `{id, username, email, emailVerified}`. Extra codes: `email_taken` 409, `invalid_token` 400, `no_email` 400. A mail that cannot be sent never fails the request; the answer carries `mailSent: false` and the error goes to the server log.
+`user` is `{id, username, email, emailVerified, isAdmin}`.
+
+**Admin (read-only).** Accounts whose username is in `ADMIN_USERNAMES` (case-insensitive) have `isAdmin: true`. The role comes only from this server setting, never from a request.
+
+| Method | Path | Auth | Result |
+|---|---|---|---|
+| GET | `/api/admin/users` | Admin | every account with profile, test count and last test. No emails or password data |
+| GET | `/api/admin/records` | Admin | test records from all accounts, newest first, each with `userId` and `username`. `?userId=<uuid>` filters to one account |
+
+Others get `403 admin_only`. There is no admin route that edits or deletes data. Register the admin account yourself right after deploying, so nobody else can take that username first.
+ Extra codes: `email_taken` 409, `invalid_token` 400, `no_email` 400. A mail that cannot be sent never fails the request; the answer carries `mailSent: false` and the error goes to the server log.
 
 Mail: set `RESEND_API_KEY` and `MAIL_FROM` to send through Resend over HTTPS (no SMTP ports needed). With no key the server prints each mail, including its link, to the log, which is what you want on a laptop. `APP_URL` must be the public web address, because links point there (`/verify-email?token=` and `/reset-password?token=`). Link tokens are stored only as hashes. Resend's test sender (`onboarding@resend.dev`) can only mail the account owner; verify your own domain to mail anyone.
 

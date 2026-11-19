@@ -35,6 +35,7 @@ Render's free web service has an ephemeral filesystem and also sleeps after abou
    | `APP_URL` | the same web address (mail links point here) |
    | `TRUST_PROXY` | `1` |
    | `RESEND_API_KEY`, `MAIL_FROM` | from step 3 |
+   | `ADMIN_USERNAMES` | your own username(s). Register that account first, straight after deploying |
 
 5. Check: open the web address, create an account with an email, open the mailed link, sign in on a second browser, take a test, restart the server, and confirm the record is still there.
 
@@ -47,6 +48,10 @@ Prices change. Check each pricing page before you commit.
 - **Render**: free tier loses data; persistent disks need a paid service from roughly $7/month.
 
 The database for this app is tiny (a few KB per account and per test), so the smallest volume is plenty.
+
+## Admin access and participant data
+
+The Admin page (`/admin`, shown in the menu only for admins) lists every account and every test and exports CSV. It shows usernames, not emails. Because it exposes other people's results, tell participants what is collected and who can see it, and get their agreement before you use the data in the paper. Ask your supervisor or ethics committee if the study needs formal approval.
 
 ## Backups
 

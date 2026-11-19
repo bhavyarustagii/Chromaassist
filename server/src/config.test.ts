@@ -1,6 +1,13 @@
 import { originAllowed } from './app.js'
 import { loadConfig } from './config.js'
 
+describe('admin usernames', () => {
+  it('reads a comma-separated list, lower-cased', () => {
+    expect(loadConfig({ ADMIN_USERNAMES: ' Bhavya, Khushi ,' }).adminUsernames).toEqual(['bhavya', 'khushi'])
+    expect(loadConfig({}).adminUsernames).toEqual([])
+  })
+})
+
 describe('originAllowed', () => {
   it('matches exact origins and any port for a ":*" entry, nothing else', () => {
     const list = ['https://app.example', 'http://localhost:*']

@@ -5,7 +5,7 @@ import { AuthClient } from './AuthClient'
 import { AuthProvider, useAuth, type AuthState } from './AuthContext'
 import { SESSION_STORAGE_KEY, getActiveSession, setActiveSession } from './activeSession'
 
-const session = { token: 'tok', user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false } }
+const session = { token: 'tok', user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false, isAdmin: false } }
 const holder: { current: AuthState | null } = { current: null }
 const auth = (): AuthState => holder.current as AuthState
 

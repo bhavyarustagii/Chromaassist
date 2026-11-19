@@ -139,7 +139,7 @@ export function AuthProvider({ children, client, storage }: Props) {
       removeEmail: async () => {
         if (!session) return
         await need().removeEmail(session.token)
-        apply({ token: session.token, user: { ...session.user, email: null, emailVerified: false } })
+        apply({ token: session.token, user: { ...session.user, email: null, emailVerified: false, isAdmin: false } })
       },
       resendVerification: async () => (session ? need().resendVerification(session.token) : false),
       signOut: async () => {

@@ -6,7 +6,7 @@ import { SESSION_STORAGE_KEY, setActiveSession } from '../auth/activeSession'
 import { fakeFetch, json } from '../test/fakes'
 import AccountPage from './AccountPage'
 
-const session = { token: 'tok', user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false } }
+const session = { token: 'tok', user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false, isAdmin: false } }
 
 function mount(handler: Parameters<typeof fakeFetch>[0], stored = false) {
   if (stored) window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
@@ -118,7 +118,7 @@ describe('AccountPage', () => {
   })
 
   describe('email', () => {
-    const withMail = { ...session.user, email: 'b@example.com', emailVerified: false }
+    const withMail = { ...session.user, email: 'b@example.com', emailVerified: false, isAdmin: false }
 
     it('sign-up sends the optional email', async () => {
       const f = mount(() => json(201, session))
@@ -181,7 +181,7 @@ describe('AccountPage', () => {
     })
 
     it('shows a confirmed address without a resend button, and the server error when taken', async () => {
-      mount((c) => (c.method === 'PUT' ? json(409, { error: { message: 'That email is already used.' } }) : json(200, { user: { ...withMail, emailVerified: true } })), true)
+      mount((c) => (c.method === 'PUT' ? json(409, { error: { message: 'That email is already used.' } }) : json(200, { user: { ...withMail, emailVerified: true, isAdmin: false } })), true)
       expect(await screen.findByText('(confirmed)')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Resend confirmation' })).not.toBeInTheDocument()
       fireEvent.change(screen.getByLabelText('New email address'), { target: { value: 'x@example.com' } })

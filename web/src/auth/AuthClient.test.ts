@@ -2,7 +2,7 @@ import { ApiUnreachableError } from '../profile/ApiProfileRepository'
 import { fakeFetch, json } from '../test/fakes'
 import { AuthClient, AuthRequestError } from './AuthClient'
 
-const session = { token: 't0k', user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false } }
+const session = { token: 't0k', user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false, isAdmin: false } }
 
 describe('AuthClient', () => {
   it('registers and logs in, posting the credentials', async () => {
@@ -56,7 +56,7 @@ describe('AuthClient email calls', () => {
     const f = fakeFetch(handler)
     return { c: new AuthClient('http://api', f.fetchFn), calls: f.calls }
   }
-  const withMail = { id: 'u1', username: 'bhavya', email: 'b@example.com', emailVerified: true }
+  const withMail = { id: 'u1', username: 'bhavya', email: 'b@example.com', emailVerified: true, isAdmin: false }
 
   it('register sends the email only when given', async () => {
     const { c, calls } = client(() => json(201, { token: 't', user: withMail }))
@@ -69,7 +69,7 @@ describe('AuthClient email calls', () => {
 
   it('reads a user without email fields as having no email', async () => {
     const { c } = client(() => json(200, { user: { id: 'u1', username: 'bhavya' } }))
-    expect(await c.me('t')).toEqual({ id: 'u1', username: 'bhavya', email: null, emailVerified: false })
+    expect(await c.me('t')).toEqual({ id: 'u1', username: 'bhavya', email: null, emailVerified: false, isAdmin: false })
   })
 
   it('forgot, reset and verify post to the right paths', async () => {

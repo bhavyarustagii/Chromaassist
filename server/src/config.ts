@@ -12,6 +12,7 @@ const envSchema = z.object({
   APP_URL: z.string().url().default('http://localhost:5173'),
   MAIL_FROM: z.string().min(3).default('ChromaAssist <onboarding@resend.dev>'),
   RESEND_API_KEY: z.string().min(1).optional(),
+  ADMIN_USERNAMES: z.string().default(''),
 })
 
 export interface Config {
@@ -28,6 +29,8 @@ export interface Config {
   mailFrom: string
   /** null means emails are printed to the server log instead of sent. */
   resendApiKey: string | null
+  /** Lower-case usernames that get the admin role (read-only access to everyone's test records). */
+  adminUsernames: string[]
 }
 
 /** Reads and validates environment variables. Throws a readable error for bad values. */
@@ -50,5 +53,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     appUrl: e.APP_URL.replace(/\/+$/, ''),
     mailFrom: e.MAIL_FROM,
     resendApiKey: e.RESEND_API_KEY ?? null,
+    adminUsernames: e.ADMIN_USERNAMES.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
   }
 }

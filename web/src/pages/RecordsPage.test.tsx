@@ -110,19 +110,19 @@ describe('RecordsPage', () => {
   })
 
   it('tells a signed-in person their records are on the account, and counts pending tests', async () => {
-    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: 't', user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false } }))
+    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: 't', user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false, isAdmin: false } }))
     const repo = new InMemoryRecordRepository()
     const pending = await repo.add(newRecord())
     Object.assign(repo, { mode: 'server' })
     vi.spyOn(repo, 'list').mockResolvedValue([{ ...pending, pending: true }])
-    mount(repo, new AuthClient('http://api', fakeFetch(() => json(200, { user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false } })).fetchFn))
+    mount(repo, new AuthClient('http://api', fakeFetch(() => json(200, { user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false, isAdmin: false } })).fetchFn))
     expect(await screen.findByText(/Saved to the account “bhavya”/)).toBeInTheDocument()
     expect(screen.getByText(/1 test is waiting to be sent/)).toBeInTheDocument()
     expect(screen.getByText(/not sent yet/)).toBeInTheDocument()
   })
 
   it('says when it is showing the device copy because the server is down', async () => {
-    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: 't', user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false } }))
+    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: 't', user: { id: 'u1', username: 'bhavya', email: null, emailVerified: false, isAdmin: false } }))
     const repo = new InMemoryRecordRepository()
     Object.assign(repo, { mode: 'local' })
     mount(repo, new AuthClient('http://api', () => Promise.reject(new TypeError('down'))))
